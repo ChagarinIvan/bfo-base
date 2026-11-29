@@ -35,6 +35,11 @@ final readonly class EloquentPersonRepository implements PersonRepository
         return Person::where('active', true)->lockForUpdate()->find($id);
     }
 
+    public function lockByCriteria(Criteria $criteria): Collection
+    {
+        return $this->createCriteriaQuery($criteria)->reorder('person.id')->lockForUpdate()->get();
+    }
+
     public function add(Person $person): void
     {
         $person->create();
@@ -188,6 +193,14 @@ final readonly class EloquentPersonRepository implements PersonRepository
 
         if ($criteria->hasParam('firstname')) {
             $query->where('person.firstname', $criteria->param('firstname'));
+        }
+
+        if ($criteria->hasParam('ids')) {
+            $query->whereIntegerInRaw('person.id', $criteria->param('ids'));
+        }
+
+        if ($criteria->param('birthdayMissing') === true) {
+            $query->whereNull('person.birthday');
         }
 
         if ($criteria->hasParam('lastname')) {

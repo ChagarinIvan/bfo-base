@@ -9,6 +9,7 @@ use App\Domain\Competition\Competition;
 use App\Domain\Cup\CupCacheInvalidator;
 use App\Domain\Cup\CupEvent\CupEvent;
 use App\Domain\Distance\Distance;
+use App\Domain\Event\Event\EventBirthYearsFilled;
 use App\Domain\Event\Event\EventCreated;
 use App\Domain\Event\Event\EventDisabled;
 use App\Domain\Event\Event\EventIdentified;
@@ -20,6 +21,7 @@ use App\Domain\Event\Event\EventProtocolCleaned;
 use App\Domain\Event\Event\EventProtocolUpdated;
 use App\Domain\Event\Event\EventRanksUpdated;
 use App\Domain\Event\Exception\EventParsingError;
+use App\Domain\Person\EventPersonBirthYearUpdater;
 use App\Domain\Person\EventPersonRankUpdater;
 use App\Domain\Person\Exception\RanksUpdatingError;
 use App\Domain\ProtocolLine\Exception\IdentifyingError;
@@ -211,7 +213,7 @@ class Event extends AggregatedModel
 
         try {
             $identifier->identify($this, $impression);
-            $this->processing_status = EventProcessingStatus::REBUILDING_RANKS;
+            $this->processing_status = EventProcessingStatus::FILLING_BIRTH_YEARS;
 
             $this->recordThat(new EventIdentified($this->id, $token, $impression));
         } catch (IdentifyingError $e) {
@@ -222,6 +224,30 @@ class Event extends AggregatedModel
         } catch (Throwable) {
             $this->processing_status = EventProcessingStatus::IDENTIFYING_ERROR;
             $this->error_message = 'Ошибка идентификации протокола. Свяжитесь с администратором.';
+
+            $this->recordThat(new EventProcessingFailed($this, $this->processing_status));
+        } finally {
+            $this->updated = $impression;
+        }
+    }
+
+    public function fillBirthYears(
+        string $token,
+        EventPersonBirthYearUpdater $updater,
+        Impression $impression,
+    ): void {
+        if ($this->processing_token !== $token || $this->processing_status !== EventProcessingStatus::FILLING_BIRTH_YEARS) {
+            return;
+        }
+
+        try {
+            $updater->update($this, $impression);
+            $this->processing_status = EventProcessingStatus::REBUILDING_RANKS;
+
+            $this->recordThat(new EventBirthYearsFilled($this->id, $token, $impression));
+        } catch (Throwable) {
+            $this->processing_status = EventProcessingStatus::FILLING_BIRTH_YEARS_ERROR;
+            $this->error_message = 'Памылка запаўнення гадоў нараджэння. Звяжыцеся з адміністратарам.';
 
             $this->recordThat(new EventProcessingFailed($this, $this->processing_status));
         } finally {

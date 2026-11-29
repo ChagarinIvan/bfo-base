@@ -180,10 +180,12 @@ export interface Event {
 export type EventProcessingStatus =
     | 'parsing'
     | 'identifying'
+    | 'fillingBirthYears'
     | 'rebuildingRanks'
     | 'ready'
     | 'parsingError'
     | 'identifyingError'
+    | 'fillingBirthYearsError'
     | 'rebuildingRanksError'
 
 export interface EventFormRequest {

@@ -20,6 +20,7 @@ export function isEventProcessing(
     return (
         status === 'parsing' ||
         status === 'identifying' ||
+        status === 'fillingBirthYears' ||
         status === 'rebuildingRanks'
     )
 }

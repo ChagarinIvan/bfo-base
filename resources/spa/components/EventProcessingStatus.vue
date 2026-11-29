@@ -14,15 +14,19 @@ const props = defineProps<{
 const messages: Record<EventProcessingStatus, TranslationKey> = {
     parsing: 'spa.event.processing.parsing',
     identifying: 'spa.event.processing.identifying',
+    fillingBirthYears: 'spa.event.processing.fillingBirthYears',
     rebuildingRanks: 'spa.event.processing.rebuildingRanks',
     ready: 'spa.event.processing.ready',
     parsingError: 'spa.event.processing.parsingError',
     identifyingError: 'spa.event.processing.identifyingError',
+    fillingBirthYearsError: 'spa.event.processing.fillingBirthYearsError',
     rebuildingRanksError: 'spa.event.processing.rebuildingRanksError',
 }
 
 const waiting = computed(() =>
-    ['parsing', 'identifying', 'rebuildingRanks'].includes(props.status),
+    ['parsing', 'identifying', 'fillingBirthYears', 'rebuildingRanks'].includes(
+        props.status,
+    ),
 )
 const severity = computed(() => {
     if (props.status.endsWith('Error')) return 'error'

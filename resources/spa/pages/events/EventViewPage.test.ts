@@ -333,7 +333,7 @@ describe('event view page', () => {
                 description: 'Апісанне',
                 date: '2026-05-10',
                 participantsCount: 1,
-                processingStatus: 'parsing',
+                processingStatus: 'fillingBirthYears',
             })
             .mockResolvedValueOnce({
                 id: '42',
@@ -350,13 +350,14 @@ describe('event view page', () => {
         })
         await flushPromises()
 
-        expect(wrapper.text()).toContain('Пратакол у апрацоўцы')
+        expect(wrapper.text()).toContain('Запаўняюцца гады нараджэння')
+        expect(wrapper.find('.p-progressspinner').exists()).toBe(true)
         expect(wrapper.find('.event-distance-parameters').exists()).toBe(false)
         expect(
             wrapper
                 .get('.competition-details-card .event-processing-badge')
                 .text(),
-        ).toBe('Parsing')
+        ).toBe('Filling Birth Years')
         expect(wrapper.text()).not.toContain('Няма дыстанцый')
         const lineRequestsBeforeRefresh =
             getPersonProtocolLines.mock.calls.length
@@ -452,6 +453,7 @@ describe('event view page', () => {
     it.each([
         'parsingError',
         'identifyingError',
+        'fillingBirthYearsError',
         'rebuildingRanksError',
     ] as const)(
         'stops polling on %s and shows the safe message',

@@ -28,6 +28,7 @@ describe('event processing status', () => {
     it.each([
         ['parsingError', 'Памылка разбору пратаколу'],
         ['identifyingError', 'Памылка распазнавання ўдзельнікаў'],
+        ['fillingBirthYearsError', 'Памылка запаўнення гадоў нараджэння'],
         ['rebuildingRanksError', 'Памылка абнаўлення разрадаў'],
     ] as const)(
         'shows the %s fallback without a spinner',

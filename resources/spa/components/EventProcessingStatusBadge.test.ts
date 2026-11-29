@@ -10,10 +10,12 @@ describe('event processing status badge', () => {
         const statuses: Array<[EventProcessingStatus, string]> = [
             ['parsing', 'Parsing'],
             ['identifying', 'Identifying'],
+            ['fillingBirthYears', 'Filling Birth Years'],
             ['rebuildingRanks', 'Rebuilding Ranks'],
             ['ready', 'Ready'],
             ['parsingError', 'Parsing Error'],
             ['identifyingError', 'Identification Error'],
+            ['fillingBirthYearsError', 'Birth Year Error'],
             ['rebuildingRanksError', 'Rank Rebuild Error'],
         ]
 
