@@ -17,6 +17,15 @@ function site(href: string, label: string): UpdateEntry['link'] {
 
 const entries: UpdateEntry[] = [
     {
+        spec: '062-winorient-mogilev',
+        date: '2026-12-05',
+        title: 'Клуб і год нараджэння ў пратаколах WinOrient',
+        summary:
+            'База захоўвае поўную назву клуба, год нараджэння і стартавы нумар удзельнікаў з вынікам «п.п.20.10» і пустым адставаннем.',
+        details:
+            'Пры паўторным імпарце Кубка Магілёва за 24 кастрычніка гэтыя палі бяруцца з адпаведных калонак пратакола.',
+    },
+    {
         spec: '061-protocol-birth-year',
         date: '2026-11-29',
         title: 'Год нараджэння з пратакола',
