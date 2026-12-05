@@ -158,6 +158,10 @@ body {
     background: #7c3aed;
 }
 
+.event-processing-badge--fillingBirthYears {
+    background: #0369a1;
+}
+
 .event-processing-badge--rebuildingRanks {
     background: #0f766e;
 }
@@ -172,6 +176,10 @@ body {
 
 .event-processing-badge--identifyingError {
     background: #c2410c;
+}
+
+.event-processing-badge--fillingBirthYearsError {
+    background: #9f1239;
 }
 
 .event-processing-badge--rebuildingRanksError {

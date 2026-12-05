@@ -6,7 +6,7 @@ namespace App\Application\Handler\Event;
 
 use App\Application\Service\Event\UpdateEventRanks;
 use App\Application\Service\Event\UpdateEventRanksService;
-use App\Domain\Event\Event\EventIdentified;
+use App\Domain\Event\Event\EventBirthYearsFilled;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 
 final readonly class UpdateEventRanksHandler implements ShouldQueueAfterCommit
@@ -15,7 +15,7 @@ final readonly class UpdateEventRanksHandler implements ShouldQueueAfterCommit
     {
     }
 
-    public function handle(EventIdentified $event): void
+    public function handle(EventBirthYearsFilled $event): void
     {
         $this->service->execute(new UpdateEventRanks($event->eventId, $event->processingToken, $event->impression));
     }

@@ -34,6 +34,25 @@ final readonly class EloquentProtocolLineOperations implements ProtocolLineOpera
         ;
     }
 
+    public function birthYearsByEvent(Event $event): array
+    {
+        return $this->db->table('protocol_lines AS pl')
+            ->join('distances AS d', 'd.id', '=', 'pl.distance_id')
+            ->join('person AS p', 'p.id', '=', 'pl.person_id')
+            ->where('d.event_id', $event->id)
+            ->where('p.active', true)
+            ->whereNull('p.birthday')
+            ->whereBetween('pl.year', [1000, $event->date->year])
+            ->select('pl.person_id')
+            ->selectRaw('MIN(pl.year) AS birth_year')
+            ->groupBy('pl.person_id')
+            ->havingRaw('MIN(pl.year) = MAX(pl.year)')
+            ->pluck('birth_year', 'pl.person_id')
+            ->map(static fn (mixed $year): int => (int) $year)
+            ->all()
+        ;
+    }
+
     public function fastIdentByEvent(Event $event): void
     {
         $this->identByEqualPreparedLine($event);

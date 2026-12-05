@@ -104,6 +104,19 @@ class Person extends AggregatedModel
         $this->save();
     }
 
+    public function fillMissingBirthYear(int $year, Impression $impression): bool
+    {
+        if ($this->birthday !== null) {
+            return false;
+        }
+
+        $this->birthday = Carbon::create(year: $year);
+        $this->updated = $impression;
+        $this->recordThat(new PersonInfoUpdated($this));
+
+        return true;
+    }
+
     public function disable(Impression $impression): void
     {
         $this->updated = $impression;

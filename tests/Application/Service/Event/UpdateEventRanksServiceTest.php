@@ -10,7 +10,7 @@ use App\Application\Service\Event\UpdateEventRanks;
 use App\Application\Service\Event\UpdateEventRanksService;
 use App\Domain\Auth\Impression;
 use App\Domain\Event\Event;
-use App\Domain\Event\Event\EventIdentified;
+use App\Domain\Event\Event\EventBirthYearsFilled;
 use App\Domain\Event\EventRepository;
 use App\Domain\Person\EventPersonRankUpdater;
 use App\Domain\Shared\DummyTransactional;
@@ -42,7 +42,7 @@ final class UpdateEventRanksServiceTest extends TestCase
     }
 
     #[Test]
-    public function it_handles_identification_completion_and_saves_the_event_after_rank_update(): void
+    public function it_handles_birth_year_stage_completion_and_saves_the_event_after_rank_update(): void
     {
         $event = $this->createMock(Event::class);
         $this->events->expects($this->once())->method('lockById')->with(17)->willReturn($event);
@@ -55,7 +55,7 @@ final class UpdateEventRanksServiceTest extends TestCase
         $handler = new UpdateEventRanksHandler($this->service);
         $this->assertInstanceOf(ShouldQueueAfterCommit::class, $handler);
 
-        $handler->handle(new EventIdentified(
+        $handler->handle(new EventBirthYearsFilled(
             17,
             'generation-token',
             new Impression(Carbon::parse('2026-10-02 11:00:00'), 42),

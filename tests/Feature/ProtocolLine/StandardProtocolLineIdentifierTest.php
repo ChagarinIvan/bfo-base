@@ -100,7 +100,7 @@ final class StandardProtocolLineIdentifierTest extends TestCase
         $this->assertSame($person->id, $fuzzy->fresh()->person_id);
         $this->assertSame($person->id, $assigned->fresh()->person_id);
         $this->assertNull($other->fresh()->person_id);
-        $this->assertSame(EventProcessingStatus::REBUILDING_RANKS, $event->processing_status);
+        $this->assertSame(EventProcessingStatus::FILLING_BIRTH_YEARS, $event->processing_status);
         $this->assertEquals($impression, $event->updated);
         $this->assertInstanceOf(EventIdentified::class, $event->releasedEvents()[0]);
     }
@@ -144,7 +144,7 @@ final class StandardProtocolLineIdentifierTest extends TestCase
 
         $this->assertSame($person->id, $line->fresh()->person_id);
         $this->assertSame('2026-06-10', $line->fresh()->activate_rank?->toDateString());
-        $this->assertSame(EventProcessingStatus::REBUILDING_RANKS, $event->processing_status);
+        $this->assertSame(EventProcessingStatus::FILLING_BIRTH_YEARS, $event->processing_status);
         $this->assertInstanceOf(EventIdentified::class, $event->releasedEvents()[0]);
     }
 

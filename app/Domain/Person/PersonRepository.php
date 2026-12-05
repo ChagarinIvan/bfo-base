@@ -15,6 +15,9 @@ interface PersonRepository
 
     public function lockById(int $id): ?Person;
 
+    /** @return Collection<int, Person> */
+    public function lockByCriteria(Criteria $criteria): Collection;
+
     public function add(Person $person): void;
 
     public function byCriteria(Criteria $criteria): Collection;

@@ -14,6 +14,8 @@ use App\Application\Handler\Event\UpdateEventProtocolHandler;
 use App\Application\Service\Event\CleanupEventResults;
 use App\Application\Service\Event\CleanupEventResultsService;
 use App\Application\Service\Event\Exception\EventNotFound;
+use App\Application\Service\Event\FillMissingPersonBirthYears;
+use App\Application\Service\Event\FillMissingPersonBirthYearsService;
 use App\Application\Service\Event\IdentifyProtocolLines;
 use App\Application\Service\Event\IdentifyProtocolLinesService;
 use App\Application\Service\Event\ParseEventProtocol;
@@ -329,8 +331,12 @@ final class ReplaceEventProtocolTest extends TestCase
 
         $this->app->make(IdentifyProtocolLinesService::class)
             ->execute(new IdentifyProtocolLines($event->id, $event->processing_token, $impression));
-        $this->assertSame(EventProcessingStatus::REBUILDING_RANKS, $event->fresh()->processing_status);
+        $this->assertSame(EventProcessingStatus::FILLING_BIRTH_YEARS, $event->fresh()->processing_status);
         $this->assertNotNull(ProtocolLine::query()->where('lastname', 'New')->sole()->person_id);
+
+        $this->app->make(FillMissingPersonBirthYearsService::class)
+            ->execute(new FillMissingPersonBirthYears($event->id, $event->processing_token, $impression));
+        $this->assertSame(EventProcessingStatus::REBUILDING_RANKS, $event->fresh()->processing_status);
 
         $this->app->make(UpdateEventRanksService::class)
             ->execute(new UpdateEventRanks($event->id, $event->processing_token, $impression));
