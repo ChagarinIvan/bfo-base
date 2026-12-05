@@ -98,10 +98,10 @@ class WinOrientHtmlParser extends AbstractParser
                     $columnName = $this->getColumn($groupHeaderData[$i]);
                     if ($columnName === null) {
                         break;
-                    } elseif ($columnName === '' && $lineData[$fieldsCount - $indent] === 'снят') {
-                        continue;
                     } elseif ($columnName === '') {
-                        $indent++;
+                        if (!in_array($lineData[$fieldsCount - $indent], ['снят', 'п.п.20.10'], true)) {
+                            $indent++;
+                        }
                         continue;
                     }
                     $protocolLine[$columnName] = $this->getValue(
