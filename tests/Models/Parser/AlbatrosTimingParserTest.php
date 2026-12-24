@@ -5,12 +5,26 @@ declare(strict_types=1);
 namespace Tests\Models\Parser;
 
 use App\Models\Parser\AlbatrosTimingParser;
+use App\Models\Parser\ParserFactory;
+use Illuminate\Support\Collection;
 use Iterator;
+use PHPUnit\Framework\Attributes\Test;
 
 final class AlbatrosTimingParserTest extends AbstractParser
 {
     public static function dataProvider(): Iterator
     {
+        yield 'veras' => [
+            '2026/260926res_veras.htm',
+            175,
+            [
+                12 => ['Карась', 'Анна', 'Гродненская область', 2015, 'б/р', 179, null, null, '-', null, false, 'Ж12'],
+                0 => ['Шереметова', 'Екатерина', 'Лично', 2015, 'б/р', 300, '0:56:32', 1, '-', null, false, 'Ж10'],
+                20 => ['Сергейчик', 'София', 'Гродненская область', 2011, 'I', 266, null, null, '-', null, false, 'Ж16'],
+                52 => ['Данченко', 'Татьяна', 'КСО «Рысь»', 1980, 'III', 157, null, null, null, null, false, 'Ж45'],
+            ],
+            'htm',
+        ];
         yield [
             '2026/20260404.htm',
             248,
@@ -565,6 +579,40 @@ final class AlbatrosTimingParserTest extends AbstractParser
             ]
         ];
     }
+
+    #[Test]
+    public function comments_do_not_change_declared_columns(): void
+    {
+        $html = <<<'HTML'
+            <html><head><meta charset="UTF-8"><title>Albatros-Timing</title></head><body>
+            <h2>Ж12</h2><pre>
+            Параметры дистанции: 8 КП, 2,4 км
+            ----------------------------------------------
+            п/п Фамилия Имя Команда Г.р. Квал Номер Результат Место Вып Очки Прим.
+            ----------------------------------------------
+            1 Тест Анна Клуб 42 2015 I 179 п.п. 37.2.1 в/к - -
+            2 Тест Анна Клуб 42 2015 I 179 пп.37,2 в/к - - 123
+            3 Тест Анна Клуб 42 2015 I 179 пп 37.2 в/к - - время 1:57:42
+            4 Тест Анна Клуб 42 2015 I 179 0:40:00 1 II 100 время 1:57:42
+            ----------------------------------------------
+            </pre></body></html>
+            HTML;
+
+        $lines = ParserFactory::createProtocolParser($html, new Collection(), 'htm')->parse($html);
+        $this->assertCount(4, $lines);
+        foreach ($lines as $index => $line) {
+            $this->assertSame('Клуб 42', $line['club']);
+            $this->assertSame(2015, $line['year']);
+            $this->assertSame('I', $line['rank']);
+            $this->assertSame(179, $line['runner_number']);
+            $this->assertSame($index < 3, $line['vk'] ?? false);
+            $this->assertSame($index < 3 ? null : '00:40:00', $line['time']?->format('H:i:s'));
+            $this->assertSame($index < 3 ? null : 1, $line['place']);
+            $this->assertSame($index < 3 ? '-' : 'II', $line['complete_rank']);
+            $this->assertSame($index < 3 ? null : 100, $line['points']);
+        }
+    }
+
     protected function getParser(): string
     {
         return AlbatrosTimingParser::class;

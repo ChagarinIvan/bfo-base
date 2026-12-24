@@ -78,21 +78,14 @@ class AlbatrosTimingParser extends AbstractParser
             $withPoints = str_contains($groupHeader, 'Oчки') || str_contains($groupHeader, 'Очки');
             $withComment = str_contains($groupHeader, 'Прим');
             $withCompletedRank = str_contains($groupHeader, 'Вып') || str_contains($groupHeader, 'вып');
-            // Word exports can append dashes beyond the columns declared in the header.
-            $ruleResultPattern = '#(?<= )п\.? *п\.? *20[.,]10( (?:-|в/к) -'
-                . ($withPoints ? '(?: -)?' : '') . ')(?: -)*(?= |$)#u';
+            $columnsAfterResult = 1 + (int)$withCompletedRank + (int)$withPoints;
             for ($index = 4; $index < $linesCount; $index++) {
                 $line = trim($lines[$index]);
                 if (in_array(trim($line, '-'), ['', '0'], true)) {
                     break;
                 }
                 $preparedLine = preg_replace('#\s+#', ' ', $line);
-                $preparedLine = preg_replace(
-                    $ruleResultPattern,
-                    'пп$1',
-                    $preparedLine,
-                ) ?? $preparedLine;
-                $lineData = explode(' ', $preparedLine);
+                $lineData = $this->resultColumns($preparedLine, $columnsAfterResult, $withComment);
                 $fieldsCount = count($lineData);
                 if ($fieldsCount < 6 || !is_numeric($lineData[0])) {
                     continue;
@@ -197,6 +190,28 @@ class AlbatrosTimingParser extends AbstractParser
         }
 
         return  false;
+    }
+
+    /** @return list<string> */
+    private function resultColumns(string $line, int $columnsAfterResult, bool $withComment): array
+    {
+        // Anchor at the bib and place. A rule reference can span several words.
+        $pattern = '#^(.+? \d+) (п\.? *п\.? *(?:\d+(?:[.,]\d+)*)?|\d+:\d{2}:\d{2}) ((?:-|в/к|\d+)(?: .*)?)$#iu';
+        if (!preg_match($pattern, $line, $match)) {
+            return explode(' ', $line);
+        }
+
+        $isTime = str_contains($match[2], ':');
+        if ($isTime && !$withComment) {
+            return explode(' ', $line);
+        }
+
+        // Anything beyond the declared columns is a note or Word export padding.
+        return [
+            ...explode(' ', $match[1]),
+            $isTime ? $match[2] : 'пп',
+            ...array_slice(explode(' ', $match[3]), 0, $columnsAfterResult),
+        ];
     }
 
     /** @return list<array{group: string, text: string}> */
