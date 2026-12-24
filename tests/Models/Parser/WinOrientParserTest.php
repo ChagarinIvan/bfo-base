@@ -11,6 +11,16 @@ final class WinOrientParserTest extends AbstractParser
 {
     public static function dataProvider(): Iterator
     {
+        yield 'Mogilev Cup' => [
+            '2026/20261024-mogilev.htm',
+            376,
+            [
+                47 => ['Гуринова', 'Елизавета', 'КСО «Березино»', 2014, '', 99, null, null, null, null, false, 'Ж12'],
+                48 => ['Бордовская', 'Моника', 'МОЦТ', 2014, '', 48, null, null, null, null, false, 'Ж12'],
+                152 => ['Лебедева', 'Елена', 'КО «БГУ»', 1960, 'II', 420, null, null, null, null, true, 'Ж65'],
+                0 => ['Прокопчик', 'Валерия', '«Росквит» Бобруйск', 2006, 'II', 302, '00:21:43', 1, null, null, false, 'Open'],
+            ],
+        ];
         yield [
             '2020/18072020.htm',
             219,

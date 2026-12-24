@@ -23,6 +23,7 @@ final readonly class RankFact
             manualRankId: $manualRankId,
         );
     }
+
     public function __construct(
         public ?int $protocolLineId,
         public ?int $distanceId,
