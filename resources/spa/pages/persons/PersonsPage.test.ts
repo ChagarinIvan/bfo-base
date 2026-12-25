@@ -2,7 +2,9 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import DateFilter from '../../components/DateFilter.vue'
+import PrimeVue from 'primevue/config'
+import DatePicker from 'primevue/datepicker'
+import DateRangeFilter from '../../components/DateRangeFilter.vue'
 import SlicePaginator from '../../components/SlicePaginator.vue'
 import PersonsPage from './PersonsPage.vue'
 
@@ -144,6 +146,7 @@ describe('persons page', () => {
 
         const wrapper = mount(PersonsPage, {
             global: {
+                plugins: [PrimeVue],
                 stubs: {
                     Button: {
                         props: ['label'],
@@ -152,7 +155,6 @@ describe('persons page', () => {
                     PersonTable: {
                         template: '<div><slot name="filters" /></div>',
                     },
-                    DateFilter: true,
                     Select: true,
                     ClubSelect: true,
                     InputText: true,
@@ -164,31 +166,54 @@ describe('persons page', () => {
             },
         })
         await flushPromises()
-        const dates = wrapper.findAllComponents(DateFilter)
+        const dates = wrapper.findAllComponents(DateRangeFilter)
         expect(dates.map((item) => item.props('label'))).toEqual([
             'Дата пачатку',
             'Дата заканчэння',
             'Дата актывацыі',
         ])
-        dates[0].vm.$emit('update:modelValue', '2026-01-01')
-        dates[1].vm.$emit('update:modelValue', '2027-12-31')
-        dates[2].vm.$emit('update:modelValue', '2026-01-15')
+        const [start, finish, activation] =
+            wrapper.findAllComponents(DatePicker)
+        expect(start.props('selectionMode')).toBe('range')
+        const january = new Date(2026, 0, 1)
+        start.vm.$emit('update:modelValue', [january, null])
         await flushPromises()
+        expect(getPersons).toHaveBeenCalledOnce()
+        start.vm.$emit('update:modelValue', [january, january])
+        finish.vm.$emit('update:modelValue', [
+            new Date(2027, 11, 1),
+            new Date(2027, 11, 31),
+        ])
+        activation.vm.$emit('update:modelValue', [
+            new Date(2026, 0, 15),
+            new Date(2026, 1, 1),
+        ])
+        await flushPromises()
+        const calls = getPersons.mock.calls.length
+        start.vm.$emit('update:modelValue', [new Date(2026, 2, 1), null])
+        await flushPromises()
+        start.vm.$emit('hide')
+        await flushPromises()
+        expect(getPersons).toHaveBeenCalledTimes(calls)
+        expect(start.props('modelValue')).toEqual([january, january])
         wrapper
             .getComponent(SlicePaginator)
             .vm.$emit('page', { first: 20, page: 1, rows: 20 })
         await flushPromises()
         const remaining = {
-            rankStartedOn: '2026-01-01',
-            rankActivatedOn: '2026-01-15',
+            rankStartedOnFrom: '2026-01-01',
+            rankStartedOnTo: '2026-01-01',
+            rankActivatedOnFrom: '2026-01-15',
+            rankActivatedOnTo: '2026-02-01',
         }
         expect(getPersons).toHaveBeenLastCalledWith({
             ...remaining,
-            rankFinishedOn: '2027-12-31',
+            rankFinishedOnFrom: '2027-12-01',
+            rankFinishedOnTo: '2027-12-31',
             page: 2,
             perPage: 20,
         })
-        dates[1].vm.$emit('update:modelValue', '')
+        finish.vm.$emit('update:modelValue', null)
         await flushPromises()
         expect(getPersons).toHaveBeenLastCalledWith({
             ...remaining,

@@ -7,3 +7,7 @@
 - [x] T004 [US2] Добавить DateFilter и тесты изменения, сброса и экспорта в resources/spa/pages/persons (FR-003–004).
 ## Phase 3. Выпуск
 - [x] T005 Обновить resources/spa/pages/updates/updates.ts, выполнить проверки и записать результаты в research.md.
+
+## Phase 4. Периоды разряда
+- [x] T006 [US2] Заменить точные даты поиска парами From/To в SearchPersonDto и EloquentPersonRepository, проверить список и CSV (FR-004).
+- [x] T007 [US2] В PersonsPage использовать DateRangeFilter, проверить выбор, отмену, очистку и экспорт, обновить историю (FR-003).

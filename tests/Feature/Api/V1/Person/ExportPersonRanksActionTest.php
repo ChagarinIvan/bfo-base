@@ -42,7 +42,9 @@ final class ExportPersonRanksActionTest extends TestCase
             'current_rank_finished_on' => '2027-12-31',
         ]);
 
-        $csv = $this->get('/api/v1/persons/export?rankStartedOn=2026-01-01&rankActivatedOn=2026-01-15&rankFinishedOn=2027-12-31')
+        $csv = $this->get('/api/v1/persons/export?rankStartedOnFrom=2026-01-01&rankStartedOnTo=2026-01-31'
+            . '&rankActivatedOnFrom=2026-01-01&rankActivatedOnTo=2026-01-31'
+            . '&rankFinishedOnFrom=2027-12-01&rankFinishedOnTo=2027-12-31')
             ->assertOk()->streamedContent();
         $this->assertStringContainsString('Alpha', $csv);
         $this->assertStringNotContainsString('Beta', $csv);

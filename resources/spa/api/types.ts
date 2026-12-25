@@ -411,9 +411,12 @@ export interface UpdateGroupRequest {
 }
 
 export interface PersonSearchQuery {
-    rankStartedOn?: string
-    rankFinishedOn?: string
-    rankActivatedOn?: string
+    rankStartedOnFrom?: string
+    rankStartedOnTo?: string
+    rankFinishedOnFrom?: string
+    rankFinishedOnTo?: string
+    rankActivatedOnFrom?: string
+    rankActivatedOnTo?: string
     name?: string
     clubId?: number
     rankId?: number

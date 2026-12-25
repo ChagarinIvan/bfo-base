@@ -12,9 +12,10 @@ import type {
     ClubOption,
     PaginationHeaders,
     Person,
+    PersonSearchQuery,
     User,
 } from '../../api/types'
-import DateFilter from '../../components/DateFilter.vue'
+import DateRangeFilter from '../../components/DateRangeFilter.vue'
 import PersonFilters from '../../components/PersonFilters.vue'
 import PersonTable from '../../components/PersonTable.vue'
 import SlicePaginator from '../../components/SlicePaginator.vue'
@@ -40,11 +41,7 @@ const name = ref('')
 const clubId = ref('')
 const rankId = ref<number | null>(null)
 const birthYear = ref<number | null>(null)
-const rankDates = reactive({
-    rankStartedOn: '',
-    rankFinishedOn: '',
-    rankActivatedOn: '',
-})
+const rankDates = reactive<PersonSearchQuery>({})
 const pagination = ref<PaginationHeaders>({
     currentPage: 1,
     perPage: 20,
@@ -84,9 +81,14 @@ function onNameChange(value: string | undefined): void {
     debouncedNameSearch()
 }
 
-function onRankDateChange(key: keyof typeof rankDates, value: string): void {
-    rankDates[key] = value
-    delete fieldErrors[key]
+function onRankDateChange(
+    key: (typeof rankDateFields)[number]['key'],
+    range: [string, string] | null,
+): void {
+    rankDates[`${key}From`] = range?.[0]
+    rankDates[`${key}To`] = range?.[1]
+    delete fieldErrors[`${key}From`]
+    delete fieldErrors[`${key}To`]
     onFilterChange()
 }
 
@@ -226,15 +228,20 @@ onBeforeUnmount(() => debouncedNameSearch.cancel())
                 @name-change="onNameChange"
                 @filter-change="onFilterChange"
             >
-                <DateFilter
-                    v-for="{ key, label } in rankDateFields"
-                    :key="key"
-                    :model-value="rankDates[key]"
-                    :input-id="`person-${key}-filter`"
-                    :label="t(label)"
-                    :error="fieldErrors[key]"
-                    @update:model-value="onRankDateChange(key, $event)"
-                />
+                <div class="rank-date-filters">
+                    <DateRangeFilter
+                        v-for="{ key, label } in rankDateFields"
+                        :key="key"
+                        :from="rankDates[`${key}From`]"
+                        :to="rankDates[`${key}To`]"
+                        :input-id="`person-${key}-filter`"
+                        :label="t(label)"
+                        :error="
+                            fieldErrors[`${key}From`] || fieldErrors[`${key}To`]
+                        "
+                        @change="onRankDateChange(key, $event)"
+                    />
+                </div>
             </PersonFilters>
         </template>
     </PersonTable>
@@ -262,3 +269,12 @@ onBeforeUnmount(() => debouncedNameSearch.cancel())
         @page="onPage"
     />
 </template>
+
+<style scoped>
+.rank-date-filters {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.75rem;
+}
+</style>

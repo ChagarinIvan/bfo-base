@@ -31,7 +31,12 @@ export function personQuery(filters: PersonSearchQuery): PersonSearchQuery {
     if (filters.rankId !== undefined) query.rankId = filters.rankId
     if (filters.birthYear !== undefined) query.birthYear = filters.birthYear
     for (const { key } of rankDateFields) {
-        if (filters[key]) query[key] = filters[key]
+        const from = `${key}From` as const
+        const to = `${key}To` as const
+        if (filters[from] && filters[to]) {
+            query[from] = filters[from]
+            query[to] = filters[to]
+        }
     }
     if (filters.page !== undefined) query.page = filters.page
     if (filters.perPage !== undefined) query.perPage = filters.perPage
