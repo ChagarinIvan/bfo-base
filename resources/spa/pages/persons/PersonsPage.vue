@@ -14,6 +14,7 @@ import type {
     Person,
     User,
 } from '../../api/types'
+import DateFilter from '../../components/DateFilter.vue'
 import PersonFilters from '../../components/PersonFilters.vue'
 import PersonTable from '../../components/PersonTable.vue'
 import SlicePaginator from '../../components/SlicePaginator.vue'
@@ -26,6 +27,7 @@ import {
     isApiValidationError,
     paginationFromHeaders,
     personQuery,
+    rankDateFields,
     resetPageOnFilterChange,
     shouldLoadUsers,
 } from './personsModels'
@@ -38,6 +40,11 @@ const name = ref('')
 const clubId = ref('')
 const rankId = ref<number | null>(null)
 const birthYear = ref<number | null>(null)
+const rankDates = reactive({
+    rankStartedOn: '',
+    rankFinishedOn: '',
+    rankActivatedOn: '',
+})
 const pagination = ref<PaginationHeaders>({
     currentPage: 1,
     perPage: 20,
@@ -77,6 +84,12 @@ function onNameChange(value: string | undefined): void {
     debouncedNameSearch()
 }
 
+function onRankDateChange(key: keyof typeof rankDates, value: string): void {
+    rankDates[key] = value
+    delete fieldErrors[key]
+    onFilterChange()
+}
+
 function onFilterChange(): void {
     void load(resetPageOnFilterChange(pagination.value.currentPage))
 }
@@ -85,19 +98,22 @@ async function onPage(event: PageState): Promise<void> {
     await load(event.page + 1, event.rows)
 }
 
+const filters = computed(() =>
+    personQuery({
+        name: name.value,
+        clubId: clubId.value ? Number(clubId.value) : undefined,
+        rankId: rankId.value ?? undefined,
+        birthYear: birthYear.value ?? undefined,
+        ...rankDates,
+    }),
+)
+
 async function downloadRanks(): Promise<void> {
     if (exportLoading.value) return
     exportLoading.value = true
     error.value = ''
     try {
-        const response = await exportPersonRanks(
-            personQuery({
-                name: name.value,
-                clubId: clubId.value ? Number(clubId.value) : undefined,
-                rankId: rankId.value ?? undefined,
-                birthYear: birthYear.value ?? undefined,
-            }),
-        )
+        const response = await exportPersonRanks(filters.value)
         const url = URL.createObjectURL(response.data)
         const link = document.createElement('a')
         link.href = url
@@ -122,16 +138,7 @@ async function load(
     error.value = ''
 
     try {
-        const response = await getPersons(
-            personQuery({
-                name: name.value,
-                clubId: clubId.value ? Number(clubId.value) : undefined,
-                rankId: rankId.value ?? undefined,
-                birthYear: birthYear.value ?? undefined,
-                page,
-                perPage,
-            }),
-        )
+        const response = await getPersons({ ...filters.value, page, perPage })
         if (requestId !== latestRequest) return
         persons.value = response.data
         pagination.value = paginationFromHeaders(response.headers)
@@ -199,6 +206,7 @@ onBeforeUnmount(() => debouncedNameSearch.cancel())
 
     <PersonTable
         :persons="persons"
+        show-rank-dates
         :users="users"
         :clubs="clubs"
         :authenticated="auth.isAuthenticated"
@@ -217,7 +225,17 @@ onBeforeUnmount(() => debouncedNameSearch.cancel())
                 show-club
                 @name-change="onNameChange"
                 @filter-change="onFilterChange"
-            />
+            >
+                <DateFilter
+                    v-for="{ key, label } in rankDateFields"
+                    :key="key"
+                    :model-value="rankDates[key]"
+                    :input-id="`person-${key}-filter`"
+                    :label="t(label)"
+                    :error="fieldErrors[key]"
+                    @update:model-value="onRankDateChange(key, $event)"
+                />
+            </PersonFilters>
         </template>
     </PersonTable>
     <Message v-if="loading" severity="info" :closable="false">{{

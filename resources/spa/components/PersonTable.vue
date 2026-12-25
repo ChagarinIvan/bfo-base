@@ -6,6 +6,7 @@ import ConfirmDeleteDialog from './actions/ConfirmDeleteDialog.vue'
 import ListingTable from './ListingTable.vue'
 import type { ClubOption, Person, User } from '../api/types'
 import { deletePerson } from '../api/persons'
+import { rankDateFields } from '../pages/persons/personsModels'
 import { t } from '../i18n'
 
 const props = withDefaults(
@@ -16,6 +17,7 @@ const props = withDefaults(
         authenticated?: boolean
         rankLabels?: Record<number, string>
         hideClub?: boolean
+        showRankDates?: boolean
     }>(),
     {
         clubs: () => [],
@@ -52,6 +54,13 @@ const columns = computed(() => [
         defaultVisible: true,
     },
     { key: 'rank', label: t('spa.person.rank'), defaultVisible: true },
+    ...(props.showRankDates
+        ? rankDateFields.map(({ key, label }) => ({
+              key,
+              label: t(label),
+              defaultVisible: true,
+          }))
+        : []),
     ...(props.authenticated
         ? [
               {
@@ -119,6 +128,13 @@ function birthYear(birthday: string | null): string {
         <template #cell-rank="{ data }">{{
             rankLabels[data.rankId] ?? data.rankId
         }}</template>
+        <template
+            v-for="{ key } in rankDateFields"
+            :key="key"
+            #[`cell-${key}`]="{ data }"
+        >
+            {{ data[key] ?? '—' }}
+        </template>
         <template #cell-created="{ data }"
             ><ImpressionDetails
                 :impression="data.created"

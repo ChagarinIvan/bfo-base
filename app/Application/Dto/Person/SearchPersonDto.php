@@ -21,6 +21,9 @@ final class SearchPersonDto extends AbstractDto
             'name' => ['nullable', 'string', 'min:3', 'max:255'],
             'clubId' => ['nullable', 'integer', 'min:1'],
             'rankId' => ['nullable', 'integer', 'in:' . implode(',', array_map(static fn (Rank $rank): int => $rank->value, Rank::cases()))],
+            'rankStartedOn' => ['nullable', 'date_format:Y-m-d'],
+            'rankFinishedOn' => ['nullable', 'date_format:Y-m-d'],
+            'rankActivatedOn' => ['nullable', 'date_format:Y-m-d'],
             'birthYear' => ['nullable', 'integer', 'min:1920', 'max:' . date('Y')],
         ];
     }
@@ -48,8 +51,10 @@ final class SearchPersonDto extends AbstractDto
         public ?int $birthYear = null,
         public ?bool $withoutLinesAndPayments = null,
         public ?array $ids = null,
-    )
-    {
+        public ?string $rankStartedOn = null,
+        public ?string $rankFinishedOn = null,
+        public ?string $rankActivatedOn = null,
+    ) {
     }
 
     /** @param array<string, mixed> $data */
@@ -64,6 +69,9 @@ final class SearchPersonDto extends AbstractDto
         if (array_key_exists('rankId', $data)) {
             $this->rankId = (int) $data['rankId'];
         }
+        $this->setStringParam('rankStartedOn', $data);
+        $this->setStringParam('rankFinishedOn', $data);
+        $this->setStringParam('rankActivatedOn', $data);
         if (array_key_exists('birthYear', $data)) {
             $this->birthYear = (int) $data['birthYear'];
         }

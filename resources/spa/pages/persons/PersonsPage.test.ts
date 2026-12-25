@@ -2,6 +2,8 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import DateFilter from '../../components/DateFilter.vue'
+import SlicePaginator from '../../components/SlicePaginator.vue'
 import PersonsPage from './PersonsPage.vue'
 
 const { exportPersonRanks, getClubOptions, getPersons, getRanks, getUsers } =
@@ -122,7 +124,7 @@ describe('persons page', () => {
         expect(getPersons).toHaveBeenCalledOnce()
     })
 
-    it('downloads CSV with the current rank filter and no page limit', async () => {
+    it('filters by rank dates, resets pagination and exports the remaining filters', async () => {
         getClubOptions.mockResolvedValue([])
         getRanks.mockResolvedValue([{ id: 6, label: 'I' }])
         getUsers.mockResolvedValue([])
@@ -147,7 +149,14 @@ describe('persons page', () => {
                         props: ['label'],
                         template: '<button type="button">{{ label }}</button>',
                     },
-                    PersonTable: true,
+                    PersonTable: {
+                        template: '<div><slot name="filters" /></div>',
+                    },
+                    DateFilter: true,
+                    Select: true,
+                    ClubSelect: true,
+                    InputText: true,
+                    SlicePaginator: true,
                     Paginator: true,
                     RouterLink: { template: '<span><slot /></span>' },
                     Toolbar: { template: '<div><slot name="end" /></div>' },
@@ -155,6 +164,37 @@ describe('persons page', () => {
             },
         })
         await flushPromises()
+        const dates = wrapper.findAllComponents(DateFilter)
+        expect(dates.map((item) => item.props('label'))).toEqual([
+            'Дата пачатку',
+            'Дата заканчэння',
+            'Дата актывацыі',
+        ])
+        dates[0].vm.$emit('update:modelValue', '2026-01-01')
+        dates[1].vm.$emit('update:modelValue', '2027-12-31')
+        dates[2].vm.$emit('update:modelValue', '2026-01-15')
+        await flushPromises()
+        wrapper
+            .getComponent(SlicePaginator)
+            .vm.$emit('page', { first: 20, page: 1, rows: 20 })
+        await flushPromises()
+        const remaining = {
+            rankStartedOn: '2026-01-01',
+            rankActivatedOn: '2026-01-15',
+        }
+        expect(getPersons).toHaveBeenLastCalledWith({
+            ...remaining,
+            rankFinishedOn: '2027-12-31',
+            page: 2,
+            perPage: 20,
+        })
+        dates[1].vm.$emit('update:modelValue', '')
+        await flushPromises()
+        expect(getPersons).toHaveBeenLastCalledWith({
+            ...remaining,
+            page: 1,
+            perPage: 20,
+        })
         const exportButton = wrapper
             .findAll('button')
             .find((button) => button.text() === 'Экспарт')
@@ -162,7 +202,7 @@ describe('persons page', () => {
         await exportButton?.trigger('click')
         await flushPromises()
 
-        expect(exportPersonRanks).toHaveBeenCalledWith({})
+        expect(exportPersonRanks).toHaveBeenCalledWith(remaining)
         expect(click).toHaveBeenCalledOnce()
         click.mockRestore()
     })
