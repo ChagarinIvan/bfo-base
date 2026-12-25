@@ -28,6 +28,60 @@ final class ListPersonsActionTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
+    public function it_lists_and_filters_current_rank_dates_independently_and_together(): void
+    {
+        $this->createPerson(['id' => 1, 'lastname' => 'Alpha']);
+        $this->createPerson(['id' => 2, 'lastname' => 'Beta']);
+        $this->createPerson(['id' => 3, 'lastname' => 'Gamma']);
+        Person::query()->whereKey([1, 2])->update([
+            'current_rank' => Rank::FirstRank->value,
+            'current_rank_started_on' => '2026-01-01',
+            'current_rank_activated_on' => '2026-01-15',
+            'current_rank_finished_on' => '2027-12-31',
+        ]);
+        Person::query()->whereKey(2)->update([
+            'current_rank_activated_on' => '2026-02-01',
+            'current_rank_finished_on' => null,
+        ]);
+
+        $this->getJson('/api/v1/persons?rankStartedOnFrom=2026-01-01&rankStartedOnTo=2026-01-01')
+            ->assertOk()->assertJsonCount(2)
+            ->assertJsonPath('0.rankStartedOn', '2026-01-01')
+            ->assertJsonPath('0.rankActivatedOn', '2026-01-15')
+            ->assertJsonPath('0.rankFinishedOn', '2027-12-31')
+            ->assertJsonPath('1.rankFinishedOn', null)
+            ->assertJsonMissingPath('0.rankCalculatedAt');
+        $this->getJson('/api/v1/persons?rankActivatedOnFrom=2026-01-15&rankActivatedOnTo=2026-02-01')
+            ->assertOk()->assertJsonCount(2);
+        $this->getJson('/api/v1/persons?rankActivatedOnFrom=2026-01-14&rankActivatedOnTo=2026-01-16')
+            ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', '1');
+        $this->getJson('/api/v1/persons?rankActivatedOnFrom=2026-02-01&rankActivatedOnTo=2026-02-28')
+            ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', '2');
+        $this->getJson('/api/v1/persons?rankFinishedOnFrom=2027-12-01&rankFinishedOnTo=2027-12-31')
+            ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', '1');
+        $this->getJson('/api/v1/persons?rankId=6'
+            . '&rankStartedOnFrom=2026-01-01&rankStartedOnTo=2026-01-01'
+            . '&rankActivatedOnFrom=2026-02-01&rankActivatedOnTo=2026-02-28'
+            . '&rankFinishedOnFrom=2027-12-01&rankFinishedOnTo=2027-12-31')
+            ->assertOk()->assertJsonCount(0);
+    }
+
+    #[Test]
+    public function it_rejects_invalid_current_rank_dates(): void
+    {
+        foreach (['rankStartedOn', 'rankFinishedOn', 'rankActivatedOn'] as $field) {
+            $this->getJson("/api/v1/persons?{$field}From=2026-02-29&{$field}To=2026-03-01")
+                ->assertUnprocessable()->assertJsonPath('errors.0.field', $field . 'From');
+            $this->getJson("/api/v1/persons?{$field}From=2026-02-01")
+                ->assertUnprocessable()->assertJsonPath('errors.0.field', $field . 'To');
+            $this->getJson("/api/v1/persons?{$field}To=2026-02-01")
+                ->assertUnprocessable()->assertJsonPath('errors.0.field', $field . 'From');
+            $this->getJson("/api/v1/persons?{$field}From=2026-03-01&{$field}To=2026-02-01")
+                ->assertUnprocessable()->assertJsonPath('errors.0.field', $field . 'To');
+        }
+    }
+
+    #[Test]
     public function it_ignores_the_legacy_snake_case_club_filter(): void
     {
         $this->createPerson(['id' => 1, 'lastname' => 'Alpha']);

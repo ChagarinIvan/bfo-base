@@ -15,6 +15,9 @@ final readonly class ViewPersonDto
         public string $firstname,
         public ?string $birthday,
         public int $rankId,
+        public ?string $rankStartedOn,
+        public ?string $rankFinishedOn,
+        public ?string $rankActivatedOn,
         #[Groups(['authenticated'])]
         public ?string $rankCalculatedAt,
         #[Groups(['authenticated'])]

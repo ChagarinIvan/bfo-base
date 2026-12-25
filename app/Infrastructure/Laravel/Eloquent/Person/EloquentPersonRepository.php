@@ -131,15 +131,30 @@ final readonly class EloquentPersonRepository implements PersonRepository
         if ($criteria->hasParam('ids')) {
             $query->whereIn('person.id', $criteria->param('ids'));
         }
+
         if ($criteria->hasParam('clubId')) {
             $query
                 ->join('club', 'club.id', '=', 'person.club_id')
                 ->where('club.active', true)
                 ->where('person.club_id', $criteria->param('clubId'));
         }
+
         if ($criteria->hasParam('rankId')) {
             $query->where('person.current_rank', $criteria->param('rankId'));
         }
+
+        foreach ([
+            'rankStartedOn' => 'person.current_rank_started_on',
+            'rankFinishedOn' => 'person.current_rank_finished_on',
+            'rankActivatedOn' => 'person.current_rank_activated_on',
+        ] as $field => $column) {
+            $from = $field . 'From';
+            $to = $field . 'To';
+            if ($criteria->hasParam($from) && $criteria->hasParam($to)) {
+                $query->whereBetween($column, [$criteria->param($from), $criteria->param($to)]);
+            }
+        }
+
         if ($criteria->hasParam('name')) {
             $name = $this->escapeLikePattern(mb_strtolower((string) $criteria->param('name')));
             $pattern = '%' . $name . '%';

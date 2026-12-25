@@ -2,6 +2,10 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import PrimeVue from 'primevue/config'
+import DatePicker from 'primevue/datepicker'
+import DateRangeFilter from '../../components/DateRangeFilter.vue'
+import SlicePaginator from '../../components/SlicePaginator.vue'
 import PersonsPage from './PersonsPage.vue'
 
 const { exportPersonRanks, getClubOptions, getPersons, getRanks, getUsers } =
@@ -122,7 +126,7 @@ describe('persons page', () => {
         expect(getPersons).toHaveBeenCalledOnce()
     })
 
-    it('downloads CSV with the current rank filter and no page limit', async () => {
+    it('filters by rank dates, resets pagination and exports the remaining filters', async () => {
         getClubOptions.mockResolvedValue([])
         getRanks.mockResolvedValue([{ id: 6, label: 'I' }])
         getUsers.mockResolvedValue([])
@@ -142,12 +146,19 @@ describe('persons page', () => {
 
         const wrapper = mount(PersonsPage, {
             global: {
+                plugins: [PrimeVue],
                 stubs: {
                     Button: {
                         props: ['label'],
                         template: '<button type="button">{{ label }}</button>',
                     },
-                    PersonTable: true,
+                    PersonTable: {
+                        template: '<div><slot name="filters" /></div>',
+                    },
+                    Select: true,
+                    ClubSelect: true,
+                    InputText: true,
+                    SlicePaginator: true,
                     Paginator: true,
                     RouterLink: { template: '<span><slot /></span>' },
                     Toolbar: { template: '<div><slot name="end" /></div>' },
@@ -155,6 +166,60 @@ describe('persons page', () => {
             },
         })
         await flushPromises()
+        const dates = wrapper.findAllComponents(DateRangeFilter)
+        expect(dates.map((item) => item.props('label'))).toEqual([
+            'Дата пачатку',
+            'Дата заканчэння',
+            'Дата актывацыі',
+        ])
+        const [start, finish, activation] =
+            wrapper.findAllComponents(DatePicker)
+        expect(start.props('selectionMode')).toBe('range')
+        const january = new Date(2026, 0, 1)
+        start.vm.$emit('update:modelValue', [january, null])
+        await flushPromises()
+        expect(getPersons).toHaveBeenCalledOnce()
+        start.vm.$emit('update:modelValue', [january, january])
+        finish.vm.$emit('update:modelValue', [
+            new Date(2027, 11, 1),
+            new Date(2027, 11, 31),
+        ])
+        activation.vm.$emit('update:modelValue', [
+            new Date(2026, 0, 15),
+            new Date(2026, 1, 1),
+        ])
+        await flushPromises()
+        const calls = getPersons.mock.calls.length
+        start.vm.$emit('update:modelValue', [new Date(2026, 2, 1), null])
+        await flushPromises()
+        start.vm.$emit('hide')
+        await flushPromises()
+        expect(getPersons).toHaveBeenCalledTimes(calls)
+        expect(start.props('modelValue')).toEqual([january, january])
+        wrapper
+            .getComponent(SlicePaginator)
+            .vm.$emit('page', { first: 20, page: 1, rows: 20 })
+        await flushPromises()
+        const remaining = {
+            rankStartedOnFrom: '2026-01-01',
+            rankStartedOnTo: '2026-01-01',
+            rankActivatedOnFrom: '2026-01-15',
+            rankActivatedOnTo: '2026-02-01',
+        }
+        expect(getPersons).toHaveBeenLastCalledWith({
+            ...remaining,
+            rankFinishedOnFrom: '2027-12-01',
+            rankFinishedOnTo: '2027-12-31',
+            page: 2,
+            perPage: 20,
+        })
+        finish.vm.$emit('update:modelValue', null)
+        await flushPromises()
+        expect(getPersons).toHaveBeenLastCalledWith({
+            ...remaining,
+            page: 1,
+            perPage: 20,
+        })
         const exportButton = wrapper
             .findAll('button')
             .find((button) => button.text() === 'Экспарт')
@@ -162,7 +227,7 @@ describe('persons page', () => {
         await exportButton?.trigger('click')
         await flushPromises()
 
-        expect(exportPersonRanks).toHaveBeenCalledWith({})
+        expect(exportPersonRanks).toHaveBeenCalledWith(remaining)
         expect(click).toHaveBeenCalledOnce()
         click.mockRestore()
     })

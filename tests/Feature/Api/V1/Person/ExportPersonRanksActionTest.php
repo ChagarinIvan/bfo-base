@@ -27,6 +27,30 @@ final class ExportPersonRanksActionTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
+    public function it_exports_only_people_matching_the_current_rank_dates(): void
+    {
+        Sanctum::actingAs(SanctumUser::query()->create([
+            'email' => fake()->unique()->safeEmail(),
+            'password' => 'secret',
+        ]));
+        Person::factory()->createOne(['id' => 1, 'lastname' => 'Alpha']);
+        Person::factory()->createOne(['id' => 2, 'lastname' => 'Beta']);
+        Person::query()->whereKey(1)->update([
+            'current_rank' => Rank::FirstRank->value,
+            'current_rank_started_on' => '2026-01-01',
+            'current_rank_activated_on' => '2026-01-15',
+            'current_rank_finished_on' => '2027-12-31',
+        ]);
+
+        $csv = $this->get('/api/v1/persons/export?rankStartedOnFrom=2026-01-01&rankStartedOnTo=2026-01-31'
+            . '&rankActivatedOnFrom=2026-01-01&rankActivatedOnTo=2026-01-31'
+            . '&rankFinishedOnFrom=2027-12-01&rankFinishedOnTo=2027-12-31')
+            ->assertOk()->streamedContent();
+        $this->assertStringContainsString('Alpha', $csv);
+        $this->assertStringNotContainsString('Beta', $csv);
+    }
+
+    #[Test]
     public function it_requires_authentication_and_validates_the_listing_filters(): void
     {
         $this->get('/api/v1/persons/export')->assertUnauthorized();

@@ -130,5 +130,6 @@ function onBirthYearChange(value: number | null): void {
                 @update:model-value="onBirthYearChange"
             />
         </div>
+        <slot />
     </FilterPanel>
 </template>

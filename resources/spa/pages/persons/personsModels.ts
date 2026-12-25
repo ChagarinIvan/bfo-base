@@ -16,6 +16,12 @@ export {
     shouldLoadUsers,
 } from '../listingModels'
 
+export const rankDateFields = [
+    { key: 'rankStartedOn', label: 'spa.person_rank.started' },
+    { key: 'rankFinishedOn', label: 'spa.person_rank.finished' },
+    { key: 'rankActivatedOn', label: 'spa.person_rank.activated' },
+] as const
+
 export function personQuery(filters: PersonSearchQuery): PersonSearchQuery {
     const query: PersonSearchQuery = {}
     const name = normaliseNameSearch(filters.name ?? '')
@@ -24,6 +30,14 @@ export function personQuery(filters: PersonSearchQuery): PersonSearchQuery {
     if (filters.clubId !== undefined) query.clubId = filters.clubId
     if (filters.rankId !== undefined) query.rankId = filters.rankId
     if (filters.birthYear !== undefined) query.birthYear = filters.birthYear
+    for (const { key } of rankDateFields) {
+        const from = `${key}From` as const
+        const to = `${key}To` as const
+        if (filters[from] && filters[to]) {
+            query[from] = filters[from]
+            query[to] = filters[to]
+        }
+    }
     if (filters.page !== undefined) query.page = filters.page
     if (filters.perPage !== undefined) query.perPage = filters.perPage
 

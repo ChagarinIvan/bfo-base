@@ -16,10 +16,14 @@ describe('person table', () => {
                         firstname: 'Ян',
                         birthday: '2001-06-04',
                         rankId: 6,
+                        rankStartedOn: '2026-01-01',
+                        rankFinishedOn: null,
+                        rankActivatedOn: '2026-01-15',
                         citizenship: 'belarus',
                         clubId: '17',
                     },
                 ],
+                showRankDates: true,
                 users: [],
                 clubs: [{ id: '17', name: 'Клуб' }],
                 rankLabels: { 6: 'I' },
@@ -39,6 +43,15 @@ describe('person table', () => {
         expect(wrapper.text()).toContain('Клуб')
         expect(wrapper.text()).toContain('2001')
         expect(wrapper.text()).toContain('I')
+        expect(wrapper.text()).toContain('Дата пачатку')
+        expect(wrapper.text()).toContain('Дата заканчэння')
+        expect(wrapper.text()).toContain('Дата актывацыі')
+        expect(
+            wrapper
+                .findAll('tbody td')
+                .slice(-3)
+                .map((cell) => cell.text()),
+        ).toEqual(['2026-01-01', '—', '2026-01-15'])
     })
 
     it('shows a delete confirmation before following the legacy delete route', async () => {

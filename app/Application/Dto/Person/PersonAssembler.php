@@ -17,12 +17,17 @@ final readonly class PersonAssembler
 
     public function toViewPersonDto(Person $person): ViewPersonDto
     {
+        $rank = $person->currentRank();
+
         return new ViewPersonDto(
             id: (string) $person->id,
             lastname: $person->lastname,
             firstname: $person->firstname,
             birthday: $person->birthday?->format('Y-m-d'),
-            rankId: $person->currentRank()->rank->value,
+            rankId: $rank->rank->value,
+            rankStartedOn: $rank->startedOn?->format('Y-m-d'),
+            rankFinishedOn: $rank->finishedOn?->format('Y-m-d'),
+            rankActivatedOn: $rank->activatedOn?->format('Y-m-d'),
             rankCalculatedAt: $person->rank_calculated_at?->format(DateTimeImmutable::ATOM),
             rankCalculationReason: $person->rank_calculation_reason->value,
             citizenship: $person->citizenship->value,

@@ -244,6 +244,9 @@ export interface Person {
     firstname: string
     birthday: string | null
     rankId: number
+    rankStartedOn?: string | null
+    rankFinishedOn?: string | null
+    rankActivatedOn?: string | null
     rankCalculatedAt?: string | null
     rankCalculationReason?: RankCalculationReason
     citizenship: string
@@ -408,6 +411,12 @@ export interface UpdateGroupRequest {
 }
 
 export interface PersonSearchQuery {
+    rankStartedOnFrom?: string
+    rankStartedOnTo?: string
+    rankFinishedOnFrom?: string
+    rankFinishedOnTo?: string
+    rankActivatedOnFrom?: string
+    rankActivatedOnTo?: string
     name?: string
     clubId?: number
     rankId?: number
