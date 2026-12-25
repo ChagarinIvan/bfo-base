@@ -28,6 +28,7 @@ final class EloquentProtocolLineOperationsTest extends TestCase
     /** @return iterable<string, array{Rank}> */
     public static function repeatedRanks(): iterable
     {
+        yield 'I' => [Rank::FirstRank];
         yield 'KMS' => [Rank::CandidateMaster];
         yield 'MS' => [Rank::MasterOfSport];
     }
@@ -183,7 +184,28 @@ final class EloquentProtocolLineOperationsTest extends TestCase
     }
 
     #[Test]
-    public function it_does_not_activate_a_rank_outside_kms_and_ms(): void
+    public function an_ineligible_or_later_confirmation_cannot_auto_activate_first_rank(): void
+    {
+        [$current, $previousDistance, $currentDistance] = $this->eventsAndDistances();
+        $person = Person::factory()->createOne();
+        $attributes = ['person_id' => $person->id, 'complete_rank' => Rank::FirstRank->label()];
+        ProtocolLine::factory()->createOne([
+            ...$attributes, 'distance_id' => $previousDistance->id, 'activate_rank' => '2026-06-11',
+        ]);
+        ProtocolLine::factory()->createOne([
+            ...$attributes, 'distance_id' => $previousDistance->id, 'activate_rank' => '2024-06-01', 'vk' => true,
+        ]);
+        $line = ProtocolLine::factory()->createOne([
+            ...$attributes, 'distance_id' => $currentDistance->id, 'activate_rank' => null,
+        ]);
+
+        $this->app->make(EloquentProtocolLineOperations::class)->activateEventLines($current);
+
+        $this->assertNull($line->fresh()->activate_rank);
+    }
+
+    #[Test]
+    public function it_does_not_auto_activate_world_class_master(): void
     {
         [$current, $previousDistance, $currentDistance] = $this->eventsAndDistances();
         /** @var Person $person */

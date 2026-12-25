@@ -2,6 +2,8 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { personContextKey } from './personContext'
 import PersonRanksPage from './PersonRanksPage.vue'
 
 const {
@@ -130,6 +132,22 @@ describe('person ranks page', () => {
         expect(wrapper.text()).toContain('Тып выканання')
     })
 
+    it('shows the first activation for a repeated rank', async () => {
+        getPersonRankHistories.mockResolvedValue([
+            {
+                ...manualHistory,
+                rankActivatedOn: '2022-12-30',
+                activatedOn: '2025-09-06',
+            },
+        ])
+        const wrapper = mountManualPage()
+        await flushPromises()
+        await wrapper.get('.rank-history-group').trigger('click')
+
+        expect(wrapper.text()).toContain('2022-12-30')
+        expect(wrapper.text()).not.toContain('2025-09-06')
+    })
+
     it('shows manual history to guests without rank mutation controls', async () => {
         auth.isAuthenticated = false
         getPersonRankHistories.mockResolvedValue([manualHistory])
@@ -252,6 +270,67 @@ describe('person ranks page', () => {
         expect(wrapper.findComponent(DataTableStub).props('value')).toEqual([
             lowerConfirmation,
         ])
+    })
+
+    it('keeps only the outstanding promotion in the activation queue without losing older results', async () => {
+        const pending = { ...history, activatedOn: null, finishedOn: null }
+        const earlier = Array.from({ length: 21 }, (_, index) => ({
+            ...pending,
+            id: String(index + 1),
+            achievedOn: '2024-05-01',
+        }))
+        const lower = ['2026-05-01', '2026-09-26'].map((achievedOn, index) => ({
+            ...pending,
+            id: String(30 + index),
+            rankId: 6,
+            achievedOn,
+        }))
+        const master = {
+            ...pending,
+            id: '40',
+            rankId: 8,
+            achievedOn: '2026-06-07',
+        }
+        getPersonRankHistories.mockResolvedValue([
+            history,
+            ...earlier,
+            ...lower,
+            master,
+        ])
+        const person = ref({ id: '7', rankId: 7 })
+        const wrapper = mount(PersonRanksPage, {
+            global: {
+                provide: { [personContextKey as symbol]: person },
+                stubs: {
+                    ActionButton: true,
+                    Button: true,
+                    Column: true,
+                    DataTable: DataTableStub,
+                    Dialog: true,
+                    Message: true,
+                    RouterLink: true,
+                },
+            },
+        })
+        await flushPromises()
+        const groups = wrapper.findAll('.rank-history-group')
+        expect(groups).toHaveLength(3)
+        expect(groups[1].text()).toContain('Чакаюць актывацыі')
+        expect(groups[1].get('.rank-history-group-count').text()).toBe('1')
+        expect(groups[2].get('.rank-history-group-count').text()).toBe('23')
+        await groups[1].trigger('click')
+        expect(wrapper.findComponent(DataTableStub).props('value')).toEqual([
+            master,
+        ])
+        await groups[1].trigger('click')
+        await groups[2].trigger('click')
+        expect(wrapper.findComponent(DataTableStub).props('value')).toEqual([
+            ...lower.reverse(),
+            ...earlier.reverse(),
+        ])
+        person.value.rankId = 0
+        await flushPromises()
+        expect(groups[1].get('.rank-history-group-count').text()).toBe('3')
     })
 
     it('keeps unconfirmed achievements outside active rank periods', async () => {

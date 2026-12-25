@@ -46,7 +46,7 @@ final class FirstRankActivationTest extends TestCase
     }
 
     #[Test]
-    public function an_existing_activated_first_rank_remains_active_without_activating_a_new_result(): void
+    public function a_repeat_extends_first_rank_on_rebuild_without_rewriting_the_protocol(): void
     {
         [$person, $distance] = $this->personAndDistance();
         $oldLine = ProtocolLine::factory()->createOne([
@@ -63,7 +63,7 @@ final class FirstRankActivationTest extends TestCase
             'event_id' => $laterEvent->id,
             'group_id' => $distance->group_id,
         ]);
-        $pendingLine = ProtocolLine::factory()->createOne([
+        $repeatLine = ProtocolLine::factory()->createOne([
             'distance_id' => $laterDistance->id,
             'person_id' => $person->id,
             'complete_rank' => Rank::FirstRank->label(),
@@ -75,10 +75,10 @@ final class FirstRankActivationTest extends TestCase
 
         $this->assertSame(Rank::FirstRank, $person->fresh()->current_rank);
         $this->assertSame('2026-01-10', $oldLine->fresh()->activate_rank?->toDateString());
-        $this->assertNull($pendingLine->fresh()->activate_rank);
+        $this->assertNull($repeatLine->fresh()->activate_rank);
         $this->assertSame('2026-01-10', PersonRankHistory::query()->where('protocol_line_id', $oldLine->id)->sole()->activated_on?->toDateString());
-        $this->assertSame('2028-01-10', PersonRankHistory::query()->where('protocol_line_id', $oldLine->id)->sole()->finished_on?->toDateString());
-        $this->assertNull(PersonRankHistory::query()->where('protocol_line_id', $pendingLine->id)->sole()->activated_on);
+        $this->assertSame('2028-03-10', PersonRankHistory::query()->where('protocol_line_id', $oldLine->id)->sole()->finished_on?->toDateString());
+        $this->assertSame('2026-03-10', PersonRankHistory::query()->where('protocol_line_id', $repeatLine->id)->sole()->activated_on?->toDateString());
     }
 
     /** @return array{Person, Distance} */

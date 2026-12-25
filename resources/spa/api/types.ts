@@ -305,6 +305,7 @@ export interface PersonRankHistory {
     changeType: string
     achievedOn: string
     activatedOn: string | null
+    rankActivatedOn?: string | null
     startedOn: string
     finishedOn: string | null
 }

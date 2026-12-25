@@ -12,6 +12,7 @@ use function array_map;
 use function array_values;
 use function count;
 use function max;
+use function min;
 use function usort;
 
 final class RankCalculator
@@ -22,34 +23,13 @@ final class RankCalculator
     public function calculate(array $rankFacts, Person $person, Carbon $on): PersonRankState
     {
         $facts = $this->calculationFacts($rankFacts, $person->birthday);
-        $history = $this->buildHistory($facts, $person->id, $on);
+        [$history, $next] = $this->buildHistory($facts, $person->id, $on);
 
         return new PersonRankState(
             current: $this->currentRank($history, $on),
             history: $history,
-            nextActivationOn: $this->nextActivationOn($facts, $on),
+            nextActivationOn: $next,
         );
-    }
-
-    /** @param list<RankFact> $facts */
-    private function nextActivationOn(array $facts, Carbon $on): ?Carbon
-    {
-        $next = null;
-        foreach ($facts as $fact) {
-            if ($fact->activatedOn === null && (!$fact->delayedActivation || !$fact->rank->usesDelayedActivation())) {
-                continue;
-            }
-
-            $due = $fact->activatedOn ?? $fact->achievedOn->copy()->addMonthNoOverflow();
-            if ($due <= $on) {
-                continue;
-            }
-            if ($next === null || $due < $next) {
-                $next = $due;
-            }
-        }
-
-        return $next;
     }
 
     /** @param list<RankFact> $rankFacts
@@ -88,43 +68,69 @@ final class RankCalculator
         return $facts;
     }
 
-    /** @param list<RankFact> $facts
-     * @return list<PersonRankHistory>
+    /**
+     * @param list<RankFact> $facts
+     * @return array{list<PersonRankHistory>, Carbon|null}
      */
     private function buildHistory(array $facts, ?int $personId, Carbon $on): array
     {
         $history = [];
+        $next = null;
+        $first = [];
+        $repeatFrom = [];
+
         foreach ($facts as $fact) {
-            $history = $this->appendHistoryFact($history, $fact, $personId, $on);
+            $key = $fact->rank->value;
+            $repeat = isset($repeatFrom[$key]) && $fact->achievedOn >= $repeatFrom[$key];
+            $activation = $fact->activatedOn;
+
+            if ($activation === null && $fact->rank->usesDelayedActivation()) {
+                $due = $fact->delayedActivation ? $fact->achievedOn->copy()->addMonthNoOverflow() : $fact->achievedOn;
+                $activation = min($first[$key] ?? $due, $due);
+            } elseif ($activation === null && $repeat && $fact->rank === Rank::FirstRank) {
+                $activation = $fact->achievedOn;
+            }
+
+            $start = $fact->achievedOn;
+            if ($activation !== null) {
+                $first[$key] = min($first[$key] ?? $activation, $activation);
+                // A confirmation cannot unlock another I on the same event day.
+                $eligible = max($fact->achievedOn->copy()->addDay(), $activation);
+                $repeatFrom[$key] = min($repeatFrom[$key] ?? $eligible, $eligible);
+                $start = $repeat ? $fact->achievedOn : max($fact->achievedOn, $activation);
+                if ($start > $on) {
+                    $next = min($next ?? $start, $start);
+                    if ($fact->activatedOn === null) {
+                        $activation = null;
+                        $start = $fact->achievedOn;
+                    }
+                }
+            }
+
+            $history = $this->appendHistoryFact($history, $fact, $personId, $activation, $start);
         }
 
-        return $history;
+        return [$history, $next];
     }
 
     /**
      * @param list<PersonRankHistory> $history
      * @return list<PersonRankHistory>
      */
-    private function appendHistoryFact(array $history, RankFact $fact, ?int $personId, Carbon $on): array
+    private function appendHistoryFact(array $history, RankFact $fact, ?int $personId, ?Carbon $activatedOn, Carbon $startedOn): array
     {
-        $activatedOn = $fact->activatedOn;
-        if (!$activatedOn instanceof Carbon && $fact->delayedActivation && $fact->rank->usesDelayedActivation()) {
-            $due = $fact->achievedOn->copy()->addMonthNoOverflow();
-            $activatedOn = $due <= $on ? $due : null;
-        } elseif (!$activatedOn instanceof Carbon && $fact->rank->isAutomaticallyActivated()) {
-            $activatedOn = $fact->achievedOn;
-        }
-        $startedOn = $activatedOn ?? $fact->achievedOn;
-        $finishedOn = $activatedOn?->copy()->addYears(2);
+        $finishedOn = $activatedOn instanceof Carbon ? $startedOn->copy()->addYears(2) : null;
         $previous = $history === [] ? null : array_last($history);
         $strongerRank = $this->strongerRankActiveOn($history, $fact, $startedOn);
+
         if ($strongerRank instanceof PersonRankHistory) {
             $startedOn = $strongerRank->finished_on;
         }
 
-        if ($activatedOn !== null) {
+        if ($activatedOn instanceof Carbon) {
             $history = $this->endLowerRankPeriods($history, $fact, $startedOn, $personId);
         }
+
         [$history, $finishedOn] = $this->extendActivePeriods($history, $fact, $startedOn, $finishedOn, $personId);
 
         $history[] = PersonRankHistory::fromValues(
@@ -182,7 +188,7 @@ final class RankCalculator
         return new PersonRank(
             rank: $current->rank ?? Rank::WithoutRank,
             startedOn: $current?->started_on,
-            activatedOn: $current?->activated_on,
+            activatedOn: $current === null ? null : PersonRankHistory::firstActivations($history)[$current->rank->value],
             finishedOn: $current?->finished_on,
         );
     }

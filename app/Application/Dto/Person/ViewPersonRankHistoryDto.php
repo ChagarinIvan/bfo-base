@@ -17,6 +17,7 @@ final readonly class ViewPersonRankHistoryDto
         public string $changeType,
         public string $achievedOn,
         public ?string $activatedOn,
+        public ?string $rankActivatedOn,
         public string $startedOn,
         public ?string $finishedOn,
         public string $source = 'protocol',
