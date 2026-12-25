@@ -8,6 +8,7 @@ use App\Domain\Event\Event;
 use App\Domain\ProtocolLine\ProtocolLineOperations;
 use App\Domain\Rank\Rank;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
 
 final readonly class EloquentProtocolLineOperations implements ProtocolLineOperations
@@ -67,13 +68,25 @@ final readonly class EloquentProtocolLineOperations implements ProtocolLineOpera
             ->join('protocol_lines AS previous_lines', 'previous_lines.person_id', '=', 'pl.person_id')
             ->join('distances AS previous_distances', 'previous_distances.id', '=', 'previous_lines.distance_id')
             ->join('events AS previous_events', 'previous_events.id', '=', 'previous_distances.event_id')
+            ->join('competitions AS previous_competitions', 'previous_competitions.id', '=', 'previous_events.competition_id')
             ->where('d.event_id', $event->id)
             ->whereNotNull('pl.person_id')
             ->whereNull('pl.activate_rank')
-            ->whereIn('pl.complete_rank', [Rank::CandidateMaster->label(), Rank::MasterOfSport->label()])
+            ->whereIn('pl.complete_rank', [Rank::FirstRank->label(), Rank::CandidateMaster->label(), Rank::MasterOfSport->label()])
             ->whereColumn('previous_lines.complete_rank', 'pl.complete_rank')
             ->whereNotNull('previous_lines.activate_rank')
             ->whereColumn('previous_events.date', '<', 'e.date')
+            ->where(static function (Builder $query): void {
+                $query->where('pl.complete_rank', '!=', Rank::FirstRank->label())
+                    ->orWhere(static function (Builder $previous): void {
+                        $previous->whereColumn('previous_lines.activate_rank', '<=', 'e.date')
+                            ->where('previous_events.active', true)
+                            ->where('previous_competitions.active', true)
+                            ->where('previous_competitions.mass', false)
+                            ->whereNotNull('previous_lines.time')
+                            ->where('previous_lines.vk', false);
+                    });
+            })
             ->update(['pl.activate_rank' => new Expression('e.date')])
         ;
     }

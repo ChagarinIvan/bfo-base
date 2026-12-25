@@ -15,6 +15,9 @@ use App\Domain\Person\Person;
 use App\Domain\Person\PersonRankHistory;
 use App\Domain\ProtocolLine\ProtocolLine;
 use App\Domain\Rank\Rank;
+use App\Domain\Shared\Clock;
+use App\Domain\Shared\FrozenClock;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -22,6 +25,47 @@ use Tests\TestCase;
 final class RefillPersonRanksTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[Test]
+    public function legacy_confirmation_cannot_expire_a_qualification_before_it_was_achieved(): void
+    {
+        $this->app->instance(Clock::class, new FrozenClock(Carbon::parse('2026-12-25')));
+        $person = Person::factory()->createOne(['birthday' => '1972-01-01']);
+        $competition = Competition::factory()->createOne(['mass' => false]);
+        $group = Group::factory()->createOne();
+        foreach ([
+            ['2018-03-11', 'МС', '2011-06-08'],
+            ['2022-02-26', 'I', '2022-02-26'],
+            ['2026-01-24', 'I', '2026-01-24'],
+            ['2026-01-31', 'КМС', '2011-06-08'],
+            ['2026-02-07', 'I', '2026-02-07'],
+        ] as [$date, $rank, $activation]) {
+            $event = Event::factory()->createOne(['competition_id' => $competition->id, 'date' => $date]);
+            $distance = Distance::factory()->createOne(['event_id' => $event->id, 'group_id' => $group->id]);
+            ProtocolLine::factory()->createOne([
+                'distance_id' => $distance->id,
+                'person_id' => $person->id,
+                'complete_rank' => $rank,
+                'activate_rank' => $activation,
+            ]);
+        }
+
+        foreach ([1, 2] as $pass) {
+            $this->rebuild($person->id);
+            $person->refresh();
+            $this->assertSame(Rank::CandidateMaster, $person->current_rank, "Pass {$pass}");
+            $this->assertSame('2026-01-31', $person->current_rank_started_on?->toDateString());
+            $this->assertSame('2028-01-31', $person->current_rank_finished_on?->toDateString());
+            $this->assertSame('2011-06-08', $person->current_rank_activated_on?->toDateString());
+            $this->assertDatabaseCount('person_rank_histories', 5);
+            $this->assertDatabaseHas('person_rank_histories', [
+                'rank' => Rank::MasterOfSport->value,
+                'started_on' => '2018-03-11',
+                'finished_on' => '2020-03-11',
+                'activated_on' => '2011-06-08',
+            ]);
+        }
+    }
 
     #[Test]
     public function it_rebuilds_idempotently_from_identified_protocol_lines_only(): void

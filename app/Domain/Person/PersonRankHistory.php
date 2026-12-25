@@ -37,6 +37,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[WithoutTimestamps]
 class PersonRankHistory extends Model
 {
+    /**
+     * @param iterable<self> $history All periods of one person.
+     * @return array<int, Carbon>
+     */
+    public static function firstActivations(iterable $history): array
+    {
+        $dates = [];
+        foreach ($history as $row) {
+            $date = $row->activated_on;
+            $key = $row->rank->value;
+            if ($date !== null && (!isset($dates[$key]) || $date < $dates[$key])) {
+                $dates[$key] = $date;
+            }
+        }
+
+        return $dates;
+    }
+
     public static function fromValues(
         ?int $personId,
         ?int $protocolLineId,

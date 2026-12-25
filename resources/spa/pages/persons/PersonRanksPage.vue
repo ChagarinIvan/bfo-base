@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
@@ -25,6 +25,7 @@ import CupEventBadges from '../../components/CupEventBadges.vue'
 import { contextsByEventId } from '../../components/cupEventContextModels'
 import { protocolLineEventUrl } from '../../components/tableModels'
 import { t } from '../../i18n'
+import { personContextKey } from './personContext'
 import { useAuthStore } from '../../stores/auth'
 
 interface RankHistoryGroup {
@@ -39,6 +40,7 @@ interface RankHistoryGroup {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const person = inject(personContextKey, ref(null))
 const history = ref<PersonRankHistory[]>([])
 const events = ref<Record<string, Event>>({})
 const cupEventContexts = ref<Record<string, CupEventContext[]>>({})
@@ -101,7 +103,7 @@ const columns = computed(() => [
 const activeHistory = computed(() =>
     history.value.filter((item) => item.activatedOn !== null),
 )
-const pendingHistory = computed(() =>
+const unconfirmedHistory = computed(() =>
     [...history.value]
         .filter((item) => item.activatedOn === null)
         .sort(
@@ -168,12 +170,39 @@ const groupedHistory = computed<RankHistoryGroup[]>(() => {
         right.startedOn.localeCompare(left.startedOn),
     )
 
-    if (pendingHistory.value.length > 0) {
+    const latestConfirmed = new Map<number, string>()
+    for (const item of timeline.value) {
+        if (!latestConfirmed.has(item.rankId)) {
+            latestConfirmed.set(item.rankId, item.achievedOn)
+        }
+    }
+
+    const currentRank =
+        person.value?.id === personId() ? person.value.rankId : 0
+    const pending: PersonRankHistory[] = []
+    const archived: PersonRankHistory[] = []
+    for (const item of unconfirmedHistory.value) {
+        const confirmed = latestConfirmed.get(item.rankId)
+        if (
+            item.rankId < currentRank ||
+            (confirmed && item.achievedOn < confirmed)
+        ) {
+            archived.push(item)
+        } else {
+            pending.push(item)
+        }
+    }
+
+    for (const [id, label, items] of [
+        ['pending', 'spa.person_rank.pending', pending],
+        ['archived', 'spa.person_rank.archived', archived],
+    ] as const) {
+        if (!items.length) continue
         periods.push({
-            id: 'pending',
+            id,
             rankId: 0,
-            rank: t('spa.person_rank.pending'),
-            items: pendingHistory.value,
+            rank: t(label),
+            items,
             startedOn: '—',
             finishedOn: null,
         })
@@ -548,7 +577,9 @@ onBeforeUnmount(() => {
                             :header="t('spa.person_rank.activated')"
                         >
                             <template #body="{ data }">{{
-                                display(data.activatedOn)
+                                display(
+                                    data.rankActivatedOn ?? data.activatedOn,
+                                )
                             }}</template>
                         </Column>
                         <Column
