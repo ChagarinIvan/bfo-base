@@ -26,7 +26,7 @@ final class RankCalculatorTest extends TestCase
         $result = $calculator->calculate([
             new RankFact(10, 20, 30, 40, Rank::FirstRank, Carbon::parse('2026-01-01'), Carbon::parse('2026-01-01')),
             new RankFact(11, 21, 31, 41, Rank::FirstRank, Carbon::parse('2026-03-01'), Carbon::parse('2026-03-01')),
-        ], new Person(), Carbon::parse('2026-07-01'));
+        ], $this->person(null), Carbon::parse('2026-07-01'));
 
         $this->assertSame(Rank::FirstRank, $result->current->rank);
         $this->assertCount(2, $result->history);
@@ -40,7 +40,7 @@ final class RankCalculatorTest extends TestCase
     {
         $result = new RankCalculator()->calculate([
             new RankFact(10, 20, 30, 40, Rank::MasterOfSport, Carbon::parse('2026-01-01'), null),
-        ], new Person(), Carbon::parse('2026-07-01'));
+        ], $this->person(null), Carbon::parse('2026-07-01'));
 
         $this->assertSame(Rank::WithoutRank, $result->current->rank);
         $this->assertNotInstanceOf(Carbon::class, $result->history[0]->activated_on);
@@ -49,7 +49,6 @@ final class RankCalculatorTest extends TestCase
     #[Test]
     public function it_awards_junior_third_rank_after_three_qualifying_starts(): void
     {
-        $birthday = Carbon::parse('2010-05-01');
         $starts = [];
         foreach ([1, 2, 3] as $index => $day) {
             $starts[] = new RankFact(
@@ -63,8 +62,7 @@ final class RankCalculatorTest extends TestCase
             );
         }
 
-        $person = new Person();
-        $person->birthday = $birthday;
+        $person = $this->person('2010-05-01');
         $result = new RankCalculator()->calculate($starts, $person, Carbon::parse('2026-07-01'));
 
         $this->assertSame(Rank::JuniorThirdRank, $result->current->rank);
@@ -92,7 +90,7 @@ final class RankCalculatorTest extends TestCase
     }
 
     #[Test]
-    public function it_keeps_a_new_first_rank_pending_even_after_a_previous_activated_first_rank(): void
+    public function it_automatically_extends_a_confirmed_first_rank_on_repeat(): void
     {
         $result = $this->calculate([
             $this->achievement(Rank::FirstRank, '2025-01-10', 1, '2025-02-01'),
@@ -101,9 +99,86 @@ final class RankCalculatorTest extends TestCase
 
         $this->assertSame(Rank::FirstRank, $result->current->rank);
         $this->assertSame('2025-02-01', $result->history[0]->activated_on?->format('Y-m-d'));
-        $this->assertSame('2027-02-01', $result->history[0]->finished_on?->format('Y-m-d'));
-        $this->assertNull($result->history[1]->activated_on);
-        $this->assertNull($result->history[1]->finished_on);
+        $this->assertSame('2028-01-10', $result->history[0]->finished_on?->format('Y-m-d'));
+        $this->assertSame('2026-01-10', $result->history[1]->activated_on?->format('Y-m-d'));
+        $this->assertSame('2028-01-10', $result->history[1]->finished_on?->format('Y-m-d'));
+    }
+
+    #[Test]
+    public function it_resumes_first_rank_after_expiry_without_backdating_unconfirmed_results(): void
+    {
+        $result = $this->calculate([
+            $this->achievement(Rank::FirstRank, '2026-01-10', 6),
+            $this->achievement(Rank::FirstRank, '2021-12-01', 1),
+            $this->achievement(Rank::FirstRank, '2022-01-10', 2, '2022-02-01'),
+            $this->achievement(Rank::FirstRank, '2022-01-10', 3),
+            $this->achievement(Rank::FirstRank, '2022-01-20', 4),
+            $this->achievement(Rank::CandidateMaster, '2025-01-01', 5),
+        ]);
+
+        foreach ([0, 2, 3, 4] as $index) {
+            $this->assertNull($result->history[$index]->activated_on);
+        }
+        $this->assertSame('2024-02-01', $result->history[1]->finished_on?->toDateString());
+        $this->assertSame('2022-02-01', $result->current->activatedOn?->toDateString());
+        $this->assertSame('2028-01-10', $result->current->finishedOn?->toDateString());
+    }
+
+    #[Test]
+    public function it_honours_a_manual_first_rank_but_never_overwrites_an_explicit_date(): void
+    {
+        $result = $this->calculate([
+            RankFact::fromManualRank('manual', Rank::FirstRank, Carbon::parse('2021-01-01'), Carbon::parse('2021-01-10')),
+            $this->achievement(Rank::FirstRank, '2025-01-10', 1),
+            $this->achievement(Rank::FirstRank, '2026-01-10', 2, '2026-03-01'),
+        ]);
+
+        $this->assertSame('2025-01-10', $result->history[1]->activated_on?->toDateString());
+        $this->assertSame('2026-03-01', $result->history[2]->activated_on?->toDateString());
+        $this->assertSame('2021-01-10', $result->current->activatedOn?->toDateString());
+        $this->assertSame('2028-01-10', $result->current->finishedOn?->toDateString());
+    }
+
+    #[Test]
+    public function it_keeps_the_first_master_activation_across_a_gap(): void
+    {
+        $result = new RankCalculator()->calculate([
+            $this->achievement(Rank::MasterOfSport, '2022-07-30', 1, '2022-12-30'),
+            $this->achievement(Rank::MasterOfSport, '2025-09-06', 2, '2025-09-06'),
+            $this->achievement(Rank::MasterOfSport, '2026-08-22', 3, '2026-08-22'),
+            $this->achievement(Rank::MasterOfSport, '2026-08-23', 4, '2026-08-23'),
+        ], $this->person(null), Carbon::parse('2026-12-25'));
+
+        $this->assertSame('2022-12-30', $result->current->activatedOn?->toDateString());
+        $this->assertSame('2024-12-30', $result->history[0]->finished_on?->toDateString());
+        $this->assertSame('2026-08-23', $result->history[3]->activated_on?->toDateString());
+        $this->assertSame('2028-08-23', $result->current->finishedOn?->toDateString());
+    }
+
+    #[Test]
+    public function delayed_ranks_wait_only_until_the_first_due_date(): void
+    {
+        foreach (Rank::cases() as $rank) {
+            if (!$rank->usesDelayedActivation()) {
+                continue;
+            }
+
+            $facts = [
+                new RankFact(1, 1, 1, 1, $rank, Carbon::parse('2026-01-31'), null, true),
+                new RankFact(2, 2, 2, 2, $rank, Carbon::parse('2026-02-10'), null, true),
+                new RankFact(3, 3, 3, 3, $rank, Carbon::parse('2026-03-01'), null, true),
+            ];
+            $person = $this->person('2011-01-01');
+            $calculator = new RankCalculator();
+            $waiting = $calculator->calculate($facts, $person, Carbon::parse('2026-02-27'));
+            $this->assertSame(Rank::WithoutRank, $waiting->current->rank);
+            $this->assertSame('2026-02-28', $waiting->nextActivationOn?->toDateString());
+            $result = $calculator->calculate($facts, $person, Carbon::parse('2026-03-01'));
+            $this->assertSame('2026-02-28', $result->current->activatedOn?->toDateString());
+            $this->assertSame('2026-02-28', $result->history[1]->activated_on?->toDateString());
+            $this->assertSame('2028-03-01', $result->current->finishedOn?->toDateString());
+            $this->assertNull($result->nextActivationOn);
+        }
     }
 
     #[Test]
@@ -252,8 +327,11 @@ final class RankCalculatorTest extends TestCase
 
     private function person(?string $birthday): Person
     {
-        $person = new Person();
-        $person->birthday = $birthday === null ? null : Carbon::parse($birthday);
+        $person = $this->createStub(Person::class);
+        $person->method('__get')->willReturnMap([
+            ['birthday', $birthday === null ? null : Carbon::parse($birthday)],
+            ['id', 1],
+        ]);
 
         return $person;
     }

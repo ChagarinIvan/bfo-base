@@ -7,6 +7,7 @@ namespace App\Application\Service\Person\PersonRankHistory;
 use App\Application\Dto\Person\PersonAssembler;
 use App\Application\Dto\Person\ViewPersonRankHistoryDto;
 use App\Domain\Person\Person;
+use App\Domain\Person\PersonRankHistory;
 use App\Domain\Person\PersonRepository;
 
 final readonly class ListPersonRankHistoryService
@@ -26,8 +27,14 @@ final readonly class ListPersonRankHistoryService
             return [];
         }
 
-        return $person->rankHistories
-            ->map($this->assembler->toViewPersonRankHistoryDto(...))
+        $history = $person->rankHistories;
+        $dates = PersonRankHistory::firstActivations($history);
+
+        return $history
+            ->map(fn (PersonRankHistory $row): ViewPersonRankHistoryDto => $this->assembler->toViewPersonRankHistoryDto(
+                $row,
+                $row->activated_on === null ? null : $dates[$row->rank->value],
+            ))
             ->all()
         ;
     }

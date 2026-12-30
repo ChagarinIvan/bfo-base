@@ -174,7 +174,7 @@ HTML);
     }
 
     #[Test]
-    public function a_pending_repeat_does_not_extend_a_rank_and_a_lower_due_rank_does_not_replace_a_higher_one(): void
+    public function a_repeat_extends_immediately_and_a_lower_due_rank_does_not_replace_a_higher_one(): void
     {
         $first = $this->distance('2025-01-10');
         $second = $this->distance('2026-01-10');
@@ -188,15 +188,16 @@ HTML);
         $this->at('2026-01-20');
         $this->rebuild($person);
         $this->rebuild($higher);
-        $this->assertSame('2027-01-10', PersonRankHistory::query()->where('protocol_line_id', $old->id)->sole()->finished_on?->toDateString());
-        $this->assertNull(PersonRankHistory::query()->where('protocol_line_id', $new->id)->sole()->activated_on);
+        $this->assertSame('2028-01-10', PersonRankHistory::query()->where('protocol_line_id', $old->id)->sole()->finished_on?->toDateString());
+        $this->assertNull($person->fresh()->next_rank_activation_on);
+        $this->assertSame('2025-01-10', $person->fresh()->current_rank_activated_on?->toDateString());
         $this->assertSame(Rank::FirstRank, $higher->fresh()->current_rank);
 
         $this->at('2026-02-10');
         $this->rebuild($person);
         $this->rebuild($higher);
-        $this->assertDatabaseHas('person_rank_histories', ['protocol_line_id' => $old->id, 'finished_on' => '2028-02-10']);
-        $this->assertDatabaseHas('person_rank_histories', ['protocol_line_id' => $new->id, 'activated_on' => '2026-02-10']);
+        $this->assertDatabaseHas('person_rank_histories', ['protocol_line_id' => $old->id, 'finished_on' => '2028-01-10']);
+        $this->assertDatabaseHas('person_rank_histories', ['protocol_line_id' => $new->id, 'activated_on' => '2025-01-10']);
         $this->assertDatabaseHas('person_rank_histories', ['protocol_line_id' => $lower->id, 'activated_on' => '2026-02-10']);
         $this->assertSame(Rank::FirstRank, $higher->fresh()->current_rank);
     }

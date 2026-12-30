@@ -35,8 +35,8 @@ final class PersonPromptApiTest extends TestCase
     public function it_lists_prompts_with_pagination_for_authenticated_users(): void
     {
         $this->authenticate();
-        $person = $this->createPerson();
-        $otherPerson = $this->createPerson();
+        $person = $this->createPerson(1);
+        $otherPerson = $this->createPerson(2);
         PersonPrompt::factory()->createOne(['person_id' => $person->id, 'prompt' => 'first']);
         PersonPrompt::factory()->createOne(['person_id' => $person->id, 'prompt' => 'second']);
         PersonPrompt::factory()->createOne(['person_id' => $otherPerson->id, 'prompt' => 'other']);
@@ -166,10 +166,10 @@ final class PersonPromptApiTest extends TestCase
             ->assertNotFound();
     }
 
-    private function createPerson(): Person
+    private function createPerson(int $id = 1): Person
     {
         /** @var Person $person */
-        $person = Person::factory()->createOne(['active' => true]);
+        $person = Person::factory()->createOne(['id' => $id, 'active' => true]);
 
         return $person;
     }

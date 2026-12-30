@@ -70,7 +70,16 @@ final class ListPersonRankHistoryActionTest extends TestCase
             ->assertJsonPath('0.protocolLineId', (string) $newerLine->id)
             ->assertJsonMissingPath('0.eventName')
             ->assertJsonMissingPath('0.competitionName')
-            ->assertJsonPath('1.id', (string) $olderHistory->id);
+            ->assertJsonPath('1.id', (string) $olderHistory->id)
+            ->assertJsonPath('0.rankActivatedOn', '2024-06-02')
+            ->assertJsonPath('1.rankActivatedOn', '2024-06-15');
+
+        $olderHistory->update(['rank' => Rank::FirstRank]);
+        $this->getJson("/api/v1/persons/{$person->id}/rank-histories")
+            ->assertOk()
+            ->assertJsonPath('0.rankActivatedOn', '2024-06-02')
+            ->assertJsonPath('1.rankActivatedOn', '2024-06-02')
+            ->assertJsonPath('1.activatedOn', '2024-06-15');
     }
 
     #[Test]

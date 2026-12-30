@@ -7,6 +7,7 @@ namespace App\Application\Dto\Person;
 use App\Application\Dto\Auth\AuthAssembler;
 use App\Domain\Person\Person;
 use App\Domain\Person\PersonRankHistory;
+use Carbon\Carbon;
 use DateTimeImmutable;
 
 final readonly class PersonAssembler
@@ -37,7 +38,7 @@ final readonly class PersonAssembler
         );
     }
 
-    public function toViewPersonRankHistoryDto(PersonRankHistory $history): ViewPersonRankHistoryDto
+    public function toViewPersonRankHistoryDto(PersonRankHistory $history, ?Carbon $rankActivatedOn): ViewPersonRankHistoryDto
     {
         return new ViewPersonRankHistoryDto(
             id: (string) $history->id,
@@ -50,6 +51,7 @@ final readonly class PersonAssembler
             changeType: $history->change_type->value,
             achievedOn: $history->achieved_on->format('Y-m-d'),
             activatedOn: $history->activated_on?->format('Y-m-d'),
+            rankActivatedOn: $rankActivatedOn?->format('Y-m-d'),
             startedOn: $history->started_on->format('Y-m-d'),
             finishedOn: $history->finished_on?->format('Y-m-d'),
             source: $history->manual_rank_id === null ? 'protocol' : 'manual',
