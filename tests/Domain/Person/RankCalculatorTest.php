@@ -66,7 +66,7 @@ final class RankCalculatorTest extends TestCase
         $result = new RankCalculator()->calculate($starts, $person, Carbon::parse('2026-07-01'));
 
         $this->assertSame(Rank::JuniorThirdRank, $result->current->rank);
-        $this->assertSame(RankChangeType::Completion, $result->history[0]->change_type);
+        $this->assertSame(RankChangeType::NewPromotion, $result->history[0]->change_type);
     }
 
     #[Test]
@@ -86,7 +86,7 @@ final class RankCalculatorTest extends TestCase
         $this->assertSame(Rank::SecondRank, $result->current->rank);
         $this->assertSame('2026-01-10', $result->current->activatedOn?->format('Y-m-d'));
         $this->assertSame('2028-01-10', $result->current->finishedOn?->format('Y-m-d'));
-        $this->assertSame(RankChangeType::Completion, $result->history[0]->change_type);
+        $this->assertSame(RankChangeType::NewPromotion, $result->history[0]->change_type);
     }
 
     #[Test]
@@ -200,7 +200,7 @@ final class RankCalculatorTest extends TestCase
 
         $this->assertSame(Rank::WithoutRank, $result->current->rank);
         $this->assertNotInstanceOf(Carbon::class, $result->history[0]->activated_on);
-        $this->assertSame(RankChangeType::Completion, $result->history[0]->change_type);
+        $this->assertSame(RankChangeType::NewPromotion, $result->history[0]->change_type);
     }
 
     #[Test]
@@ -224,7 +224,7 @@ final class RankCalculatorTest extends TestCase
             $this->achievement(Rank::SecondRank, '2026-02-10', 3),
         ]);
 
-        $this->assertSame(['completion', 'extension', 'promotion'], array_map(
+        $this->assertSame(['new_promotion', 'extension', 'new_promotion'], array_map(
             static fn (PersonRankHistory $history): string => $history->change_type->value,
             $result->history,
         ));
@@ -287,7 +287,7 @@ final class RankCalculatorTest extends TestCase
 
         $this->assertSame(Rank::WithoutRank, $adult->current->rank);
         $this->assertSame(Rank::JuniorThirdRank, $junior->current->rank);
-        $this->assertSame(RankChangeType::Completion, $junior->history[0]->change_type);
+        $this->assertSame(RankChangeType::NewPromotion, $junior->history[0]->change_type);
     }
 
     #[Test]
@@ -296,6 +296,56 @@ final class RankCalculatorTest extends TestCase
         $result = $this->calculate([$this->achievement(Rank::FirstRank, '2024-01-10', activatedOn: '2024-01-10')]);
 
         $this->assertSame(Rank::WithoutRank, $result->current->rank);
+    }
+
+    #[Test]
+    public function master_repeats_rebuild_from_one_root_in_any_input_order(): void
+    {
+        $facts = [
+            $this->achievement(Rank::CandidateMaster, '2014-05-10', 1, '2014-05-15'),
+            $this->achievement(Rank::CandidateMaster, '2025-04-12', 2),
+            $this->achievement(Rank::CandidateMaster, '2026-09-20', 3),
+            $this->achievement(Rank::MasterOfSport, '2026-10-10', 4),
+        ];
+        foreach ([$facts, array_reverse($facts)] as $ordered) {
+            $result = new RankCalculator()->calculate($ordered, $this->person(null), Carbon::parse('2026-12-28'));
+            $this->assertSame('2014-05-15', $result->current->activatedOn?->toDateString());
+            $this->assertNull($result->history[3]->activated_on);
+            $this->assertSame('2025-04-12', $result->history[1]->started_on->toDateString());
+            $this->assertSame('2028-09-20', $result->history[1]->finished_on?->toDateString());
+        }
+    }
+
+    #[Test]
+    public function each_level_keeps_its_own_first_activation_after_a_gap(): void
+    {
+        foreach ([Rank::FirstRank, Rank::SecondRank, Rank::CandidateMaster, Rank::MasterOfSport, Rank::WorldClassMaster] as $rank) {
+            $result = $this->calculate([
+                $this->achievement($rank, '2014-05-10', 1, '2014-05-15'),
+                $this->achievement($rank, '2025-04-12', 2),
+            ]);
+            $this->assertSame('2014-05-15', $result->current->activatedOn?->toDateString());
+        }
+    }
+
+
+    #[Test]
+    public function it_distinguishes_unconfirmed_starts_from_a_previously_activated_promotion(): void
+    {
+        $facts = [
+            $this->achievement(Rank::FirstRank, '2026-01-01', 1, '2026-01-01'),
+            $this->achievement(Rank::CandidateMaster, '2026-04-05', 2),
+            $this->achievement(Rank::CandidateMaster, '2026-04-05', 3),
+        ];
+        $result = $this->calculate($facts);
+        $this->assertSame(RankChangeType::NewPromotion, $result->history[1]->change_type);
+        $this->assertSame(RankChangeType::NewPromotion, $result->history[2]->change_type);
+
+        $result = $this->calculate([
+            ...$facts,
+            $this->achievement(Rank::CandidateMaster, '2014-05-10', 4, '2014-05-15'),
+        ]);
+        $this->assertSame(RankChangeType::ReactivatedPromotion, $result->history[2]->change_type);
     }
 
     /** @param list<RankFact> $achievements */
