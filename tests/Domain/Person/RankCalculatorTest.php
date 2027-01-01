@@ -15,6 +15,7 @@ use Carbon\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use function array_map;
+use function array_reverse;
 
 final class RankCalculatorTest extends TestCase
 {
@@ -327,7 +328,6 @@ final class RankCalculatorTest extends TestCase
             $this->assertSame('2014-05-15', $result->current->activatedOn?->toDateString());
         }
     }
-
 
     #[Test]
     public function it_distinguishes_unconfirmed_starts_from_a_previously_activated_promotion(): void
