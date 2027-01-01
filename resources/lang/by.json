@@ -322,6 +322,8 @@
     "spa.person_rank.change_type": "Тып выканання",
     "spa.person_rank.change_completion": "Выкананне разраду",
     "spa.person_rank.change_extension": "Паўторнае выкананне",
+    "spa.person_rank.change_new_promotion": "Вышэйшы разрад (новы)",
+    "spa.person_rank.change_reactivated_promotion": "Вышэйшы разрад (раней актываваны)",
     "spa.person_rank.change_promotion": "Выканаў вышэйшы разрад",
     "spa.person_rank.change_lower_qualification": "Выканаў ніжэйшы разрад",
     "spa.person_rank.confirmations": "пацверджанняў",

@@ -7,7 +7,6 @@ namespace App\Domain\Person;
 use App\Domain\Rank\Rank;
 use Carbon\Carbon;
 use function array_filter;
-use function array_last;
 use function array_map;
 use function array_values;
 use function count;
@@ -82,19 +81,21 @@ final class RankCalculator
         foreach ($facts as $fact) {
             $key = $fact->rank->value;
             $repeat = isset($repeatFrom[$key]) && $fact->achievedOn >= $repeatFrom[$key];
+            $previouslyActivated = isset($first[$key]) && $first[$key] <= $fact->achievedOn;
+            $changeType = $this->changeType($fact, $history, $previouslyActivated);
             $activation = $fact->activatedOn;
 
             if ($activation === null && $fact->rank->usesDelayedActivation()) {
                 $due = $fact->delayedActivation ? $fact->achievedOn->copy()->addMonthNoOverflow() : $fact->achievedOn;
                 $activation = min($first[$key] ?? $due, $due);
-            } elseif ($activation === null && $repeat && $fact->rank === Rank::FirstRank) {
+            } elseif ($activation === null && $repeat) {
                 $activation = $fact->achievedOn;
             }
 
             $start = $fact->achievedOn;
             if ($activation !== null) {
                 $first[$key] = min($first[$key] ?? $activation, $activation);
-                // A confirmation cannot unlock another I on the same event day.
+                // A confirmation cannot unlock another result of the same rank on the same event day.
                 $eligible = max($fact->achievedOn->copy()->addDay(), $activation);
                 $repeatFrom[$key] = min($repeatFrom[$key] ?? $eligible, $eligible);
                 $start = $repeat ? $fact->achievedOn : max($fact->achievedOn, $activation);
@@ -107,7 +108,7 @@ final class RankCalculator
                 }
             }
 
-            $history = $this->appendHistoryFact($history, $fact, $personId, $activation, $start);
+            $history = $this->appendHistoryFact($history, $fact, $personId, $activation, $start, $changeType);
         }
 
         return [$history, $next];
@@ -117,10 +118,9 @@ final class RankCalculator
      * @param list<PersonRankHistory> $history
      * @return list<PersonRankHistory>
      */
-    private function appendHistoryFact(array $history, RankFact $fact, ?int $personId, ?Carbon $activatedOn, Carbon $startedOn): array
+    private function appendHistoryFact(array $history, RankFact $fact, ?int $personId, ?Carbon $activatedOn, Carbon $startedOn, RankChangeType $changeType): array
     {
         $finishedOn = $activatedOn instanceof Carbon ? $startedOn->copy()->addYears(2) : null;
-        $previous = $history === [] ? null : array_last($history);
         $strongerRank = $this->strongerRankActiveOn($history, $fact, $startedOn);
 
         if ($strongerRank instanceof PersonRankHistory) {
@@ -140,7 +140,7 @@ final class RankCalculator
             eventId: $fact->eventId,
             competitionId: $fact->competitionId,
             rank: $fact->rank,
-            changeType: $this->changeType($fact, $previous),
+            changeType: $changeType,
             achievedOn: $fact->achievedOn,
             activatedOn: $activatedOn,
             startedOn: $startedOn,
@@ -151,13 +151,22 @@ final class RankCalculator
         return $history;
     }
 
-    private function changeType(RankFact $fact, ?PersonRankHistory $previous): RankChangeType
+    /** @param list<PersonRankHistory> $history */
+    private function changeType(RankFact $fact, array $history, bool $previouslyActivated): RankChangeType
     {
+        $activeRank = Rank::WithoutRank;
+        foreach ($history as $entry) {
+            if ($entry->rank->value > $activeRank->value && $this->isActiveOn($entry, $fact->achievedOn)) {
+                $activeRank = $entry->rank;
+            }
+        }
+
         return match (true) {
-            !$previous instanceof PersonRankHistory => RankChangeType::Completion,
-            $previous->rank === $fact->rank => RankChangeType::Extension,
-            $previous->rank->value > $fact->rank->value => RankChangeType::LowerQualification,
-            default => RankChangeType::Promotion,
+            $activeRank->value > $fact->rank->value => RankChangeType::LowerQualification,
+            $activeRank === $fact->rank => RankChangeType::Extension,
+            !$previouslyActivated => RankChangeType::NewPromotion,
+            $activeRank === Rank::WithoutRank => RankChangeType::Completion,
+            default => RankChangeType::ReactivatedPromotion,
         };
     }
 

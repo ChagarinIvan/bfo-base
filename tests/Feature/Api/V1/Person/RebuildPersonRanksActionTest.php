@@ -53,9 +53,9 @@ final class RebuildPersonRanksActionTest extends TestCase
         Sanctum::actingAs($this->createUser());
         $person = Person::factory()->createOne(['birthday' => '2012-01-01']);
         $group = Group::factory()->createOne();
-        $competition = Competition::factory()->createOne();
-        $massCompetition = Competition::factory()->createOne(['mass' => true]);
-        $inactiveCompetition = Competition::factory()->createOne(['active' => false]);
+        $competition = Competition::factory()->createOne(['id' => 1, 'active' => true, 'mass' => false]);
+        $massCompetition = Competition::factory()->createOne(['id' => 2, 'active' => true, 'mass' => true]);
+        $inactiveCompetition = Competition::factory()->createOne(['id' => 3, 'active' => false, 'mass' => false]);
         $url = "/api/v1/persons/{$person->id}/ranks/rebuild";
 
         $this->start($person, $group, $competition, '2025-12-20');

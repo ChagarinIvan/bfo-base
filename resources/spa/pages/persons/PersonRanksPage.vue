@@ -232,6 +232,10 @@ function changeTypeLabel(changeType: string): string {
             return t('spa.person_rank.change_completion')
         case 'extension':
             return t('spa.person_rank.change_extension')
+        case 'new_promotion':
+            return t('spa.person_rank.change_new_promotion')
+        case 'reactivated_promotion':
+            return t('spa.person_rank.change_reactivated_promotion')
         case 'promotion':
             return t('spa.person_rank.change_promotion')
         case 'lower_qualification':
