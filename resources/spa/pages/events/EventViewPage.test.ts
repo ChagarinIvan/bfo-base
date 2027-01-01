@@ -128,7 +128,7 @@ describe('event view page', () => {
                     rank: 'I',
                     points: 100,
                     vk: false,
-                    activateRank: null,
+                    activateRank: '2025-04-13',
                 },
             ],
             headers: {
@@ -194,7 +194,7 @@ describe('event view page', () => {
             icon: 'pi pi-user-plus',
             severity: 'success',
         })
-        expect(wrapper.text()).toContain('Актывацыя разраду')
+        expect(wrapper.text()).not.toContain('Актывацыя разраду')
         expect(
             wrapper
                 .find('.competition-details-info')

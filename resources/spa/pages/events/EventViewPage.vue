@@ -110,11 +110,6 @@ const columns = computed(() => [
                   label: t('spa.competitions.updated'),
                   defaultVisible: false,
               },
-              {
-                  key: 'activateRank',
-                  label: 'Актывацыя разраду',
-                  defaultVisible: true,
-              },
               { key: 'actions', label: 'Дзеянні', defaultVisible: true },
           ]
         : []),
@@ -667,14 +662,6 @@ onBeforeUnmount(() => {
                                     data.vk ? 'ВК' : ''
                                 }}</template></Column
                             >
-                            <Column
-                                v-if="
-                                    auth.isAuthenticated &&
-                                    isVisible('activateRank')
-                                "
-                                field="activateRank"
-                                header="Актывацыя разраду"
-                            />
                             <Column
                                 v-if="
                                     auth.isAuthenticated && isVisible('created')
